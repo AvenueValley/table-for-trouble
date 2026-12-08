@@ -20,6 +20,7 @@ Evolving document; the design doc (`DESIGN.md`) is the spec, this is the ledger.
 ## Context
 
 - **Project:** "Table for Trouble" — a wedding-seating puzzle for the [Relate by Neo4j hackathon](https://relate.devpost.com/). Guests have exes/feuds/debts/crushes; a social graph overlays a spatial one (seats/tables); press *Start the reception* and watch a drama cascade. Planner mode (import a real guest list) is the usefulness story.
+- **Game plan:** `GAMEPLAN.md` (written Dec 8). Tracks the ambitious design for the game itself — five big bets, level progression, fun/theming, Relate showcase, build order. **Submission polish (README/checklist/video) is deliberately deferred to tomorrow** at the user's request, to avoid re-writing the README as the game evolves.
 - **Origin:** idea + starting design doc came from `attic/transcripts/neo4j-contest-ideas.md` (brainstorm with Claude Fable). The wedding game was the user's pick; the fallback "Talk Me Through It" (model-only co-op) is documented there but **out of scope** unless we switch.
 - **Deadline:** Dec 11, 2026, 6pm PST. Work started Dec 8. Scope must be tight.
 - **Team:** one implementing agent (me) for design coherence. Spike first to learn what's realistic.
@@ -252,18 +253,20 @@ the README, the ≤2-min video, the topic tag, and the actual playable game.
 - [x] `index.html` + `src/main.ts` + worker — browser page. **Browser smoke test PASSED in real Chromium.**
 - [x] `tests/run.ts` — 33 headless tests against real WASM; determinism verified.
 
-### Then — the game (re-cut after spike review)
-- [x] Seating UI (SVG room, tap-to-seat + drag), live sparks, running score, level picker — **DONE, browser-verified (15/15)**.
-- [x] **Reception cascade** — **DONE, browser-verified (31/31)**. Waves as single atomic statements written to the graph; step-through replay; why-chains; numeric `seq` + `ORDER BY wave, seq`; role metadata on `INVOLVES` + relationship kind on each incident (evidence in the graph, never guessed in the renderer); one cancellable replay controller (generation token); spotlight (dim tables/strings, ring involved guests, light the responsible string); one caption per beat; Play/Pause/Next/Skip/Why/Back; reduced-motion; results ("morning after"). See the milestone section below.
-- [ ] Fix all-`NEAR` topology (`roundTableLayout` makes every table NEAR every other) so wave-2 spillover is a meaningful spatial reveal. Currently acceptable for the 2-table tutorial but should be addressed for the 40-guest showpiece.
-- [ ] Wire the FULL rule set into the live score (split-couple, jealousy, stranded) — currently adjacency-only.
-- [ ] Hint ("who should swap?").
-- [ ] Planner mode: CSV import, auto-seat, export (usefulness story).
-- [ ] Query drawer polish.
-- [ ] **Wedding-reception theming for the real UI** (user request, Dec 8): the current UI is a clean generic 3-panel layout; give it a wedding/reception look later — palette, typography, table/seat styling, strings, reception/cascade presentation. First impressions matter for a game; the user said "for the real UI later", so this is polish AFTER the cascade, not a blocker.
-- [x] `make dev` — user tried it, "good at a glance" (Dec 8). Default port is now **8000** (user's change, commit `5c3d09b`; 8080 was busy on their machine). The Playwright smoke test uses its own `PORT=8099` via env so it never collides.
+### Then — the game (see `GAMEPLAN.md` for the full ambitious plan)
+Build order (each step keeps tests green; no 2nd source of truth):
+- [x] Seating UI (15/15 browser) + reception cascade (31/31 browser) — DONE.
+- [ ] **Bet 1: unified score** — live score uses ALL 9 `SCORING_RULES` (not just adjacency); prefer one Cypher 25 `CALL {…} UNION ALL` subquery statement.
+- [ ] **Bet 3: spatial NEAR fix** — derive `NEAR` from real x/y proximity, not a clique; re-verify wave 2.
+- [ ] **Bet 4: traits in waves + tension preview + goals/par/stars/win state** — make the cascade a winnable puzzle; peacemaker/gossip/hothead matter; Fable's legibility risk addressed by predictability.
+- [ ] **Bet 2: hint as a Cypher query** ("who should swap?"), sharing the score's brain, inspectable in the drawer.
+- [ ] **Bet 5: planner mode** — CSV import, auto-seat (reuse hint query), export chart + `.rl` store. The 20-pt usefulness story.
+- [ ] Daily seeded wedding + progress map (localStorage) + gossip column.
+- [ ] Wedding-reception theming + micro-interactions (user request, Dec 8) — enough for the video.
+- [x] `make dev` — user tried it, "good at a glance" (Dec 8). Default port **8000** (commit `5c3d09b`). Smoke test uses `PORT=8099` via env, never collides.
 
-### Submission deliverables (from verified checklist)
+### Submission deliverables (from verified checklist) — DEFERRED TO TOMORROW (Dec 9)
+*User: "No README or checklist yet... we can afford to defer submission polish until tomorrow. It'll save the effort of revising the README." Do not start these until the game plan above is further along.*
 - [ ] `README.md` in the **prescribed template** (§10): use case, how it uses
       Relate (mode/why/graph model), setup and run, where the data lives.
 - [ ] `relate` topic tag on the public repo (+ `relate-neo4j-hackathon`), repo public.

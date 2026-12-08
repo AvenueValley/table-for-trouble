@@ -1,0 +1,191 @@
+# Table for Trouble — game plan
+
+**Status:** living plan, deliberately NOT the README (submission polish is
+deferred to tomorrow per the user). This is the design for the *game itself*:
+what makes it fun, a real puzzle, and a strong Relate showcase. Written Dec 8;
+expected to evolve. `DESIGN.md` is the technical spec, `LOG.md` the ledger.
+
+## What we have (Dec 8 baseline)
+
+A working, browser-verified core loop: a static site with Relate running in a
+module worker; an SVG room with round tables and radial seats; a social graph
+overlaid on a spatial graph; tap-to-seat + Pointer Events drag; a live
+adjacency score; a level picker (tutorial 8 / mid 16 / showpiece 40, seeded and
+deterministic); and a three-wave reception cascade written back into the graph
+with step-through replay, evidence-driven captions, a spotlight, why-chains,
+and a "morning after" results screen. 63 headless + 31 browser tests green.
+
+The graph is the only state. Every rule is a Cypher pattern. Zero friction,
+deterministic, no API key.
+
+## The thesis to protect
+
+> Direct conflicts are easy to see; the trouble comes from relationships two
+> hops away.
+
+Right now the *scoring* only sees adjacency (`SCORE_ROWS`), so a player can
+optimise the live number without ever feeling the two-hop idea. The cascade
+*shows* two-hop trouble, but it is a cutscene at the end, not a puzzle the
+player solves. The whole plan below is aimed at closing that gap: make the
+two-hop structure the thing you reason about while you seat people.
+
+## The five big bets
+
+### 1. One unified, honest score (the bug that matters most)
+Make the live score use the **full rule set** (`SCORING_RULES` in `rules.ts`,
+9 rules), not just adjacency. Today `SCORE_ROWS` returns adjacent pairs and
+`scoreFromRows` only knows 5 of them; split-couple, jealousy, stranded,
+same-table feuds/exes, and crushes are invisible until the cascade.
+
+Approach: stop computing score from a single clever query. Run the named
+`SCORING_RULES` (they are the documentation judges read anyway) and union their
+rows into one deterministic breakdown. Options, in order of preference:
+- **(a)** one `CALL { … } RETURN … UNION ALL …` subquery statement that returns
+  `ruleId, a, b, c, tbl, weight` for every rule (single round-trip, atomic read,
+  showcases Cypher 25 subqueries — a Relate strength). Validate on WASM.
+- **(b)** N statements in `Promise.all`, folded in TS. Simpler, more latency,
+  still fine.
+
+Then `scoreFromRows` becomes a fold over `ruleId` rows, captions come from the
+rule definitions, and the live sparks panel shows **all** the drama. This is
+the single biggest gameplay-quality win and directly feeds the 30-pt
+"Relate and connected context" criterion.
+
+### 2. The hint is a graph query, not a search in JS ("who should swap?")
+The hint should feel like the database reasoning with you. Implement it as a
+**parameterised Cypher query over candidate swaps**: for each pair of seats,
+hypothetically swap the occupants and recompute the rule matches, returning
+the single swap with the best delta. If that is too heavy as pure Cypher, do a
+bounded greedy over `UNWIND $candidates` with a `CALL { … }` subquery that
+scores each candidate from the same rules. The key design constraint: the hint
+must use the **same rules** as the score, and its reasoning must be inspectable
+in the query drawer (show the query + the winning row). That turns the hint
+into a Relate showcase rather than a hidden JS heuristic. A "best possible
+score" target per level (computed once at load) gives the player a goal.
+
+### 3. Fix the spatial layer so the cascade reads spatially
+`roundTableLayout()` currently makes every table `NEAR` every other, so wave-2
+"spillover to a neighbouring table" is meaningless on the 40-guest showpiece.
+Make `NEAR` reflect **actual proximity** (distance threshold in the room's
+x/y layout) — a real graph relationship derived from geometry. Then wave 2 is
+a genuine spatial reveal: trouble crosses the room to the next table. Bonus:
+the room has a head table and the spatial graph is no longer a clique, which
+makes graph traversals more interesting to show judges. Verify the wave-2
+query still produces incidents with the new topology.
+
+### 4. Make the cascade a puzzle you can win, not just a cutscene
+Right now you press Start and watch. Add stakes and agency:
+- **A goal / par.** Each level states a target: "keep total drama ≤ N" or
+  "no spillover". The morning-after screen says whether you won and shows the
+  gap to par. Give a star rating (0–3) that feeds a level-select progress map.
+- **Traits that matter.** `peacemaker` / `gossip` / `hothead` are already in
+  the schema but ignored. Wire them into the wave queries: a peacemaker seated
+  between feuding parties dampens severity; a gossip extends spillover; a
+  hothead raises it. This is the "relationships two hops away" thesis made
+  mechanical, and it gives the player a reason to care who sits *between* whom,
+  not just who is adjacent.
+- **Reception as a planning tool.** Let the player preview "tension" on the
+  strings before committing (a faint heat overlay from the rule matches), so
+  the cascade is predictable — the #1 design risk Fable flagged. Predictability
+  is what makes it a puzzle.
+- **Morning-after gossip column** generated from the incident chain (templates
+  first; LLM optional and last-to-cut). Each incident's "why" is clickable and
+  shows the `TRIGGERED` chain, already built.
+
+### 5. Planner mode — the usefulness story (20 pts)
+The contest asks for "a real problem for an intended user". Planner mode makes
+the toy a tool:
+- **CSV import** of a real guest list + relationships (parsed in JS, bound via
+  parameters; WASM has no `LOAD CSV`). Two files: `guests.csv` (id,name,side,
+  traits,bio) and `pairs.csv` (a,b,type). This directly reuses `Wedding`.
+- **Auto-seat** (greedy + swap search) scored by the same rules — reuse the
+  hint's candidate-swap query so auto-seat and hint share one brain.
+- **Export** the chart as CSV / a printable seating plan, and **export the
+  Relate store** (`.rl` or a Cypher seed script) so a real planner can keep the
+  graph. This is where "what connects to what" becomes genuinely useful.
+- Keep it clearly separated from the game: a mode toggle, not a hidden feature.
+  The README (tomorrow) will lead with it.
+
+## Levels / progression
+
+Three hand-tuned or seeded weddings, escalating the thesis:
+1. **Tutorial (8)** — one obvious feud, one obvious fix. Teaches tap-to-seat
+   and shows one two-hop cascade (already planted).
+2. **Mid (16)** — several conflicts, a split couple, a jealousy triangle, a
+   peacemaker who must be placed *between* two rivals. Goal: zero spillover.
+3. **Showpiece (40)** — a dense graph where greedy local fixes lose; the
+   player needs the hint + tension preview. Goal: drama under par.
+
+Plus a **daily seeded wedding** (seed = date) with a shareable seed code —
+cheap to build (generator already deterministic), high replay value, fits
+"deterministic" and gives the video a fresh hook.
+
+Add a lightweight **progress map** on the level picker (stars per level, stored
+in `localStorage` — this is legitimately *not* game state, just session
+metadata, so it doesn't violate "the graph is the only state").
+
+## Fun / first impressions (the game *is* a game)
+
+- **Wedding-reception theming** (user request): palette (ivory, blush, gold),
+  serif display type, table linens, place-card name labels instead of initials,
+  confetti-free but warm. Relationship strings as coloured ribbons. The
+  reception overlay (a toast, a string quartet) rather than a debug panel.
+- **Micro-interactions**: a soft "clink" on a good pairing, a string that
+  *tightens* when drama rises, the cascade caption as a gossip headline,
+  a gentle score ticker. All honour `prefers-reduced-motion`.
+- **A two-minute video** that shows: drag a feuding pair apart → live score
+  recovers → Start the reception → one crisp two-hop "why" moment → win.
+  (Video is submission polish — tomorrow — but the game must be video-ready by
+  then.)
+
+## Relate showcase (the 30-pt criterion)
+
+Deliberate, judge-visible uses of the graph, all in the query drawer:
+- Two **overlaid graphs** (social + spatial) matched in one pattern — the core
+  mechanic, not just storage.
+- **Variable-length / quantified paths** for why-chains (already used).
+- **Subquery expressions** (`CALL { … }`, `COLLECT`, `COUNT {}`) for the unified
+  score and the hint.
+- **Writing consequences back into the graph** (Incidents, TRIGGERED,
+  INVOLVES roles) and letting the player *write* to it (SITS_IN).
+- **A persistent `.rl` store** committed (already built) + an export path.
+- A **"query drawer"** that shows the actual Cypher behind every score line,
+  hint, and wave, with timings from the envelope (`elapsed_ms`) — a live
+  engine-room that is earned, not decorative.
+
+## Build order (ambitious but coherent — one agent, fast)
+
+1. **Unified score** (bet 1) + tests. Highest impact, unblocks everything.
+2. **Spatial NEAR fix** (bet 3) + wave-2 re-verification.
+3. **Traits in the waves + tension preview** (bet 4) — the thesis mechanic.
+4. **Goals / par / stars / win state** (bet 4) — makes it a game.
+5. **Hint as a Cypher query** (bet 2) — shares the score's brain.
+6. **Planner mode** (bet 5) — the usefulness story.
+7. **Daily seed + progress map + gossip column** — replay value.
+8. **Theming + micro-interactions** — fun, first impressions.
+9. *(Tomorrow)* README, topic tag, license, AI-use statement, video, final
+   `.rl` stores, submission.
+
+Each step keeps: one serialized controller, revision tokens, stable DOM nodes,
+headless WASM tests + Playwright browser tests green. No step is allowed to
+introduce a second source of truth or a nondeterministic result.
+
+## Explicitly out of scope (per Fable's cut order, still valid)
+
+LLM-generated bios/gossip beyond templates; a backend/server; a bundler; a
+framework; OPFS as a requirement; the model-only fallback game "Talk Me
+Through It"; anything requiring an API key.
+
+## Open questions for the user
+
+1. Should the hint/auto-seat *show its Cypher* (teaching tool, more impressive,
+   slightly more work) or just act (simpler)? Recommended: show it.
+2. Goal framing: "keep drama ≤ N" (minimise) vs "arrange for maximum drama"
+   (a comedy sandbox where chaos is the point)? The comedy angle is more
+   distinctive but weakens the "usefulness" story. Recommended: minimise
+   drama as the real goal, with a "let it burn" toggle for fun.
+3. Traits: do we expose them as visible place-card badges so players can plan
+   around them, or keep them as hidden flavour revealed in the cascade?
+   Recommended: visible badges — hidden information makes a puzzle feel unfair.
+4. How much wedding theming before tomorrow — enough for the video, or a full
+   visual identity? Recommended: enough for the video; polish can continue.
