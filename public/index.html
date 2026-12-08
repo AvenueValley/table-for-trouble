@@ -17,9 +17,18 @@
           <p class="subtitle" id="game-subtitle">Every place card has a past.</p>
         </div>
       </div>
-      <div class="level-picker">
-        <label for="level-select" id="level-picker-label">Choose a wedding</label>
-        <select id="level-select"></select>
+      <div class="masthead-tools">
+        <div class="level-picker">
+          <label for="level-select" id="level-picker-label">Choose a wedding</label>
+          <select id="level-select"></select>
+        </div>
+        <button id="sound-toggle" class="sound-toggle" type="button" aria-pressed="false" aria-label="Sound effects" title="Sound effects">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z" fill="currentColor" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/>
+            <path class="wave" d="M15.5 9a4.2 4.2 0 0 1 0 6M18 6.5a7.6 7.6 0 0 1 0 11" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>
+            <path class="mute" d="M15.5 9.5l5 5M20.5 9.5l-5 5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>
+          </svg>
+        </button>
       </div>
     </header>
 
@@ -95,6 +104,8 @@
 
     <!-- Drag ghost lives OUTSIDE the rendered tree so re-renders can't replace it. -->
     <div id="drag-layer" class="drag-layer" aria-hidden="true"></div>
+    <!-- Confetti is drawn here, above everything, and never takes pointer input. -->
+    <canvas id="confetti" class="confetti-layer" aria-hidden="true"></canvas>
     <pre id="raw" class="raw"></pre>
 
     <script type="module" src="./app/main.js"></script>

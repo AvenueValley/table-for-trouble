@@ -4,7 +4,7 @@
    you look down on, drawn like a board game you can pick up: heavy ink
    outlines, hard offset shadows, saturated flat colour, big rounded type.
    The graph IS the wedding object: name-tag plates, tablecloths, satin
-   ribbons. No external assets, no network.
+   ribbons, and a portrait on every place card. No external assets, no network.
    =========================================================================== */
 
 /* Self-hosted OFL faces, subsetted + renamed (licences in ./fonts/). */
@@ -206,7 +206,8 @@ body {
   box-shadow: 0 4px 0 var(--outline);
   transform: rotate(-8deg);
 }
-.level-picker { position: relative; z-index: 1; display: flex; align-items: center; gap: .6rem; font-size: .95rem; color: #FFF8E6; }
+.masthead-tools { position: relative; z-index: 1; display: flex; align-items: center; gap: .7rem; flex-wrap: wrap; justify-content: flex-end; }
+.level-picker { display: flex; align-items: center; gap: .6rem; font-size: .95rem; color: #FFF8E6; }
 .level-picker label { font-weight: 800; }
 select {
   font: inherit; font-family: var(--round); font-weight: 800; padding: .45rem .8rem;
@@ -214,9 +215,20 @@ select {
   background: var(--panel); color: var(--ink);
   box-shadow: 0 3px 0 var(--outline); cursor: pointer;
 }
-select:focus-visible, .btn:focus-visible, .lobby-chip:focus-visible, .mode-toggle:focus-visible {
+select:focus-visible, .btn:focus-visible, .lobby-chip:focus-visible, .mode-toggle:focus-visible, .sound-toggle:focus-visible {
   outline: 3px solid var(--sky); outline-offset: 2px;
 }
+.sound-toggle {
+  display: inline-grid; place-items: center; width: 2.7rem; height: 2.7rem; padding: 0;
+  border: 3px solid var(--outline); border-radius: 50%; background: var(--panel); color: var(--ink);
+  box-shadow: 0 3px 0 var(--outline); cursor: pointer; transition: transform .08s, box-shadow .08s;
+}
+.sound-toggle:active { transform: translateY(2px); box-shadow: 0 1px 0 var(--outline); }
+.sound-toggle svg { width: 1.45rem; height: 1.45rem; }
+.sound-toggle .wave { display: none; }
+.sound-toggle[aria-pressed="true"] { background: var(--gold); }
+.sound-toggle[aria-pressed="true"] .wave { display: inline; }
+.sound-toggle[aria-pressed="true"] .mute { display: none; }
 
 /* ---- Panels: thick ink border, hard offset shadow, no blur ---- */
 main { max-width: 1640px; margin: 0 auto; padding: 1rem 1.25rem 2.5rem; }
@@ -249,7 +261,7 @@ main { max-width: 1640px; margin: 0 auto; padding: 1rem 1.25rem 2.5rem; }
 /* ---- Layout: room dominant, 3-column grid (tested DOM order preserved) ---- */
 .game-grid {
   display: grid; gap: 1rem; align-items: start;
-  grid-template-columns: minmax(11.5rem, 1fr) minmax(0, 3.4fr) minmax(13rem, 1.25fr);
+  grid-template-columns: minmax(12rem, 1fr) minmax(0, 3.4fr) minmax(13rem, 1.25fr);
   grid-template-areas: "lobby room notes";
 }
 .lobby-panel { grid-area: lobby; min-width: 0; }
@@ -257,35 +269,30 @@ main { max-width: 1640px; margin: 0 auto; padding: 1rem 1.25rem 2.5rem; }
 .side-panel  { grid-area: notes; min-width: 0; }
 .room-panel { padding: clamp(.7rem, 1.4vw, 1.1rem); }
 @media (max-width: 70rem) {
-  .game-grid { grid-template-columns: minmax(11.5rem, 1fr) minmax(0, 3fr); grid-template-areas: "lobby room" "notes notes"; }
+  .game-grid { grid-template-columns: minmax(12rem, 1fr) minmax(0, 3fr); grid-template-areas: "lobby room" "notes notes"; }
 }
 @media (max-width: 44rem) {
   main { padding-inline: .7rem; }
   .topbar { flex-wrap: wrap; padding-inline: .8rem; }
+  .masthead-tools { justify-content: flex-start; }
   .game-grid { grid-template-columns: minmax(0, 1fr); grid-template-areas: "lobby" "room" "notes"; }
   .lobby { max-height: 10rem; overflow-y: auto; }
 }
 
-/* ---- Lobby: guest chips are little name tags ---- */
+/* ---- Lobby: guest chips are little name tags with a portrait ---- */
 .lobby { display: flex; flex-wrap: wrap; gap: .5rem; min-height: 60px; }
 .lobby-chip {
-  display: inline-flex; align-items: center; gap: .45rem;
-  padding: .3rem .7rem .3rem .35rem; border: 3px solid var(--outline); border-radius: 99px;
+  display: inline-flex; align-items: center; gap: .5rem;
+  padding: .25rem .8rem .25rem .25rem; border: 3px solid var(--outline); border-radius: 99px;
   background: var(--panel); cursor: grab; user-select: none; touch-action: none;
-  font-family: var(--round); font-size: .9rem; font-weight: 800; color: var(--ink);
+  font-family: var(--round); font-size: .92rem; font-weight: 800; color: var(--ink);
   box-shadow: 0 3px 0 var(--shadow);
   transition: transform .12s, box-shadow .12s, background .12s;
 }
 .lobby-chip:hover { transform: translateY(-2px); box-shadow: 0 5px 0 var(--shadow); }
 .lobby-chip:active { transform: translateY(2px); box-shadow: 0 1px 0 var(--shadow); }
 .lobby-chip.selected { background: var(--gold-light); box-shadow: 0 3px 0 var(--accent); }
-.lobby-chip.side-bride .chip-avatar { background: var(--bride); }
-.lobby-chip.side-groom .chip-avatar { background: var(--groom); }
-.chip-avatar {
-  width: 1.9rem; height: 1.9rem; border-radius: 50%; background: var(--venue); color: #FFF8E6;
-  display: grid; place-items: center; font-family: var(--round); font-size: .72rem; font-weight: 800;
-  border: 2.5px solid var(--outline);
-}
+.lobby-chip .pt-svg { width: 2.5rem; height: 2.5rem; flex: none; }
 .chip-traits { font-size: .72rem; color: var(--muted); font-family: var(--hand); font-weight: 700; }
 .lobby.frozen, .board.frozen { pointer-events: none; }
 .board.frozen { opacity: 1; } /* frozen board must not dim the cascade spotlight */
@@ -395,11 +402,11 @@ main { max-width: 1640px; margin: 0 auto; padding: 1rem 1.25rem 2.5rem; }
 .seat:focus { outline: none; }
 .seat:focus .seat-circle { stroke: var(--sky); stroke-width: 5; }
 
-/* ---- SVG: guest tokens as name-tag plates (Worms HUD name plates) ---- */
+/* ---- SVG: guest tokens as name tags with a portrait (Worms HUD name plates) ---- */
 .guest-token { cursor: grab; touch-action: none; }
 .guest-token .token-hit { fill: transparent; pointer-events: all; }
 .place-card-fold, .place-card-pin, .table-sprig, .table-sprig-stem, .seat-rim, .seat-plus, .seat-label,
-.string-pin, .table-label-bg, .table-shadow, .token-shadow, .float-chip { pointer-events: none; }
+.string-pin, .table-label-bg, .table-shadow, .token-shadow, .float-chip, .token-portrait { pointer-events: none; }
 @media (prefers-reduced-motion: no-preference) {
   .token-art { transform-box: fill-box; transform-origin: center; transition: transform .14s ease; }
   .guest-token.selected .token-art { transform: translateY(-4px) scale(1.08); }
@@ -411,16 +418,11 @@ main { max-width: 1640px; margin: 0 auto; padding: 1rem 1.25rem 2.5rem; }
 .place-card-fold { fill: var(--bride); }
 .place-card-fold.side-groom { fill: var(--groom); }
 .place-card-pin { fill: var(--gold); stroke: var(--outline); stroke-width: 1.5; }
-.token-circle { fill: var(--venue); stroke: var(--outline); stroke-width: 2.5; }
-.token-circle-text { fill: #FFF8E6; font-family: var(--round); font-size: 9.5px; font-weight: 800; text-anchor: middle; dominant-baseline: central; pointer-events: none; }
 .token-label { fill: var(--ink); font-family: var(--round); font-size: 12.5px; font-weight: 800; pointer-events: none; }
 .token-label[data-long] { font-size: 10.5px; }
 .guest-token.selected .place-card { fill: var(--gold-light); stroke: var(--accent); stroke-width: 4; }
-.guest-token.selected .token-circle { fill: var(--accent); }
 .guest-token:focus { outline: none; }
 .guest-token:focus .place-card { stroke: var(--sky); stroke-width: 4.5; }
-.guest-token.bad .token-circle { fill: var(--drama); }
-.guest-token.good .token-circle { fill: var(--joy); }
 .trait-badge { pointer-events: none; }
 .trait-badge-ring { fill: var(--panel); stroke: var(--outline); stroke-width: 2; }
 
@@ -444,6 +446,41 @@ main { max-width: 1640px; margin: 0 auto; padding: 1rem 1.25rem 2.5rem; }
 @media (prefers-reduced-motion: reduce) {
   .float-chip { opacity: 0; }
 }
+
+/* ---- Portraits: "toy busts" (portraits.ts). Theme colours are classes so
+   dark mode and the mode shift follow; skin/hair/hat tones are custom props. ---- */
+.pt-svg { display: block; overflow: visible; }
+.pt-line { stroke: var(--outline); stroke-linejoin: round; stroke-linecap: round; }
+.pt-line.thin { stroke-width: 1; }
+.pt-line.mid { stroke-width: 1.5; }
+.pt-line.bold { stroke-width: 1.9; }
+.pt-bg { fill: var(--sky-soft); }
+.pt-bg.side-bride { fill: var(--accent-soft); }
+.pt-bg.side-groom { fill: var(--sky-soft); }
+.pt-skin { fill: var(--skin, #F3CBA5); }
+.pt-hair { fill: var(--hair, #4B2F21); }
+.pt-hat { fill: var(--hat, #D43D6B); }
+.pt-hat2 { fill: var(--hat2, #FFFDF6); }
+.pt-top.side-bride { fill: var(--bride); }
+.pt-top.side-groom { fill: var(--groom); }
+.pt-shirt { fill: var(--panel); }
+.pt-tie { fill: var(--gold); }
+.pt-eye { fill: var(--outline); }
+.pt-lens { fill: rgb(255 255 255 / .28); stroke: var(--outline); stroke-width: 1.3; }
+.pt-blush { fill: var(--accent); opacity: .34; }
+.pt-flower { fill: var(--panel); stroke: var(--outline); stroke-width: 1; }
+.pt-gold { fill: var(--gold); stroke: var(--outline); stroke-width: 1; }
+.pt-stroke { fill: none; stroke: var(--outline); stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+.pt-stroke.thin { stroke-width: 1.2; }
+.pt-stroke.gold { stroke: var(--gold); stroke-width: 2; }
+.pt-frame { fill: none; stroke: var(--outline); stroke-width: 2.6; }
+.token-portrait .pt-frame { stroke-width: 3; }
+/* Board portraits keep their own colours even in the dimmed spotlight. */
+.room.reception-active .token-portrait { opacity: .25; }
+.room.reception-active .guest-token.beat-guest .token-portrait { opacity: 1; }
+.room.reception-active .guest-token.beat-guest .place-card { fill: var(--gold-light); stroke: var(--drama); stroke-width: 4.5; }
+.beat-who { display: flex; align-items: center; gap: .6rem; margin-bottom: .3rem; }
+.beat-who .pt-svg { width: 2.9rem; height: 2.9rem; flex: none; }
 
 /* ---- SVG: satin ribbons = ink under-stroke + coloured band ---- */
 .string, .string-ink { fill: none; vector-effect: non-scaling-stroke; stroke-linecap: butt; }
@@ -479,7 +516,7 @@ main { max-width: 1640px; margin: 0 auto; padding: 1rem 1.25rem 2.5rem; }
 .ribbon-arrow.solid { fill: var(--rel-crush); }
 .ribbon-arrow.owes { fill: var(--rel-owes); }
 .room.dense .string:not(.highlight):not(.beat-string):not(.dimmed):not(.muted) { opacity: .34; }
-.room.dense .string-ink:not(.highlight):not(.beat-string) { opacity: .3; }
+.room.dense .string-ink:not(.highlight):not(.beat-string):not(.dimmed):not(.muted) { opacity: .3; }
 
 /* ---- Cascade spotlight: dim toward the cloth, keep the lit ribbon's ink edge ---- */
 .room.reception-active .table { opacity: .22; }
@@ -496,8 +533,6 @@ main { max-width: 1640px; margin: 0 auto; padding: 1rem 1.25rem 2.5rem; }
 .room.reception-active .string-ink { opacity: .08; }
 .room.reception-active .near-link { opacity: .1; }
 .room.reception-active .guest-token.beat-guest { opacity: 1; }
-.room.reception-active .guest-token.beat-guest .place-card { fill: var(--gold-light); stroke: var(--drama); stroke-width: 4.5; }
-.room.reception-active .guest-token.beat-guest .token-circle { fill: var(--drama); }
 .room.reception-active .string.beat-string { opacity: 1; }
 .room.reception-active .string-ink.beat-string { opacity: 1; }
 .string-halo { stroke: var(--panel); stroke-width: 13; opacity: 0; fill: none; vector-effect: non-scaling-stroke; }
@@ -598,14 +633,17 @@ main { max-width: 1640px; margin: 0 auto; padding: 1rem 1.25rem 2.5rem; }
   border: 2.5px solid var(--outline); font-weight: 400;
 }
 
-/* ---- Drag ghost (outside rendered tree) + misc ---- */
+/* ---- Drag ghost (outside rendered tree) + confetti canvas + misc ---- */
 .drag-layer { position: fixed; inset: 0; pointer-events: none; z-index: 50; }
 .drag-ghost {
   position: absolute; transform: translate(-50%, -50%) rotate(-4deg);
-  padding: .35rem .9rem; border-radius: 99px; background: var(--gold-light);
+  display: flex; align-items: center; gap: .4rem;
+  padding: .25rem .9rem .25rem .25rem; border-radius: 99px; background: var(--gold-light);
   color: var(--ink); font-family: var(--round); font-size: 1rem; font-weight: 800;
   border: 3px solid var(--outline); box-shadow: 0 5px 0 var(--shadow); white-space: nowrap;
 }
+.drag-ghost .pt-svg { width: 2.2rem; height: 2.2rem; }
+.confetti-layer { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 60; }
 .raw { display: none; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0s !important; transition-duration: 0s !important; }

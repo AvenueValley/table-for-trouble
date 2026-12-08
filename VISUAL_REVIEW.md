@@ -15,6 +15,67 @@ features serve the visual goals.
 
 ---
 
+## 0. Addendum (Dec 8, after the first implementation): portraits, sound, confetti, subtitle
+
+### 0.1 Character portraits
+
+**Should they be generated at runtime, Picrew-style?** Yes, for three reasons:
+the game has no asset pipeline and must stay a static, offline site; every
+guest is generated data, so a hand-drawn cast could never cover the seeded
+weddings; and a face is the strongest "these are people, not tokens" cue a
+game has. The risk is the Picrew look itself: a wall of samey faces that read
+as clip-art. The fix is to give the generator a point of view and let it carry
+information.
+
+| # | Variant | Critique | Revision | ★ |
+| --- | --- | --- | --- | --- |
+| A | **Monogram seals** (the first pass). | Clean, but a letter is not a character. | Superseded. | ★★ |
+| B | **Random Picrew-style busts**: a part library (skin, face, hair, eyes, mouth, glasses, beard, hat), drawn as SVG, every guest gets a combination. | This is the right *mechanism*. Undirected, though: 40 random faces are noise, and a guest's face says nothing about the rules. | Keep the mechanism; add meaning (C). | ★★★★ |
+| C | **B + the trait shows in the face**: The Tempest has angry brows and a frown, The Dove soft brows and a smile, The Grapevine a raised brow and a smirk. Party colour on the collar. | The portrait becomes a readable game piece: you can see who is volatile without reading a badge. | Shipped. | ★★★★★ |
+| D | **Full-body figurines** standing on the plates. | More character, far more drawing; at 40 guests the bodies overlap. | Rejected. | ★★ |
+| E | **Photos / imported images**. | Needs files, licences, a real guest list; breaks "no external assets". | Rejected. | ★ |
+| F | **Emoji-style faces**. | Platform-dependent, off-style. | Rejected. | ★ |
+
+**Pick: C, "toy busts".** Round framed busts in the same ink-outline style as
+the board: 6 skin tones, 11 hairstyles in 8 hair colours (plus 3 dyed), 3 face
+shapes, 2 eye styles, 5 mouths, glasses, beards and moustaches, earrings, a
+hair flower or a beanie, and a collar, tie or necklace in the party's colour.
+Seeded by the guest's **name**, so Ada is the same person on every level and
+the same face shows in the lobby chip, the board plate, the drag ghost and the
+beat card. `portraitMarkup()` is a pure function; theme colours are CSS
+classes so dark mode and Let It Burn follow. No images, no network.
+
+### 0.2 Subtitle
+
+"Every place card has a past." is a good line and the wrong job: it hints at
+backstory but never says what the player does or what the game is.
+
+| # | Candidate | Critique | Revision | ★ |
+| --- | --- | --- | --- | --- |
+| A | "Every place card has a past." (current) | Atmospheric; says nothing about the game. | — | ★★ |
+| B | "Seat the guests. Mind the history." (Sol's alt) | Clear, but "mind" is a chore. | — | ★★★ |
+| C | "Who sits next to whom? Everything." | Funny, a little glib. | — | ★★★ |
+| D | "You seat them. The room reacts." | Says the verb, the agency and the cascade in six words. A touch mechanical: "reacts" is flat. | Try "You seat them. The room does the rest." — but that hides the cascade, which is the payoff. Keep "reacts". | ★★★★★ |
+| E | "A seating puzzle where the trouble is two hops away." | The thesis, but long and abstract for a subtitle. | Belongs in the README. | ★★★ |
+| F | "Seat everyone. Start the reception. Duck." | Three beats, comedic, but "duck" undercuts the kind tone. | — | ★★★ |
+| G | "Forty guests. One chart. Zero chill." | Punchy; wrong for 8 guests, "chill" dates it. | — | ★★ |
+| H | **Nothing** (drop the subtitle) | The logo and the HUD already say "game"; the space is useful. But the subtitle is the one place for the pitch, and the how-to-play hint is two panels away. | A subtitle earns its place only if it states the loop. | ★★ |
+
+**Pick: D, "You seat them. The room reacts."** A is retired (kept in the
+README's voice notes, not on screen).
+
+### 0.3 Sound and confetti
+
+The user overrode the earlier "confetti-free" / "audio cut-first" decisions:
+sound **off by default** with a visible toggle in the masthead (remembered in
+localStorage), **no music**, and confetti **on the results only**, when the
+goal is met. Sound is synthesized with the Web Audio API (14 one-shot recipes,
+no audio files); the browser test renders each recipe offline and checks it is
+audible and does not clip. Confetti is a seeded canvas animation that never
+takes pointer input; under reduced motion it is a still scatter.
+
+---
+
 ## 1. What the references actually teach
 
 I looked at real screenshots, not memory.

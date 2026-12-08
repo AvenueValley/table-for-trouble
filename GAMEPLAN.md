@@ -130,9 +130,15 @@ metadata, so it doesn't violate "the graph is the only state").
   serif display type, table linens, place-card name labels instead of initials,
   confetti-free but warm. Relationship strings as coloured ribbons. The
   reception overlay (a toast, a string quartet) rather than a debug panel.
+  **Superseded Dec 8 by `VISUAL_REVIEW.md`** ("The Toy Reception"): the palette,
+  type and line language changed, place cards carry generated portraits, and the
+  user overrode "confetti-free" — confetti fires on the results when the goal is
+  met, and synthesized sound effects (off by default, no music) were added.
 - **Micro-interactions**: a soft "clink" on a good pairing, a string that
   *tightens* when drama rises, the cascade caption as a gossip headline,
   a gentle score ticker. All honour `prefers-reduced-motion`.
+  **Shipped:** the clink and its companions are synthesized (Web Audio), the
+  score pops, tokens drop, and floating +/− chips show each move's effect.
 - **A two-minute video** that shows: drag a feuding pair apart → live score
   recovers → Start the reception → one crisp two-hop "why" moment → win.
   (Video is submission polish — tomorrow — but the game must be video-ready by

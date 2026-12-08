@@ -9,7 +9,7 @@
 // sanctioned comedy-mode name — a metaphor, never shown.
 
 export const TITLE = 'Table for Trouble';
-export const SUBTITLE = 'Every place card has a past.';
+export const SUBTITLE = 'You seat them. The room reacts.';
 export const HOW_TO_PLAY =
   'Pick a guest, then a seat — or drag their place card. Follow the ribbons to see who has history.';
 
@@ -82,6 +82,8 @@ export const LABELS = {
   ribbonsAll: 'All ribbons',
   ribbonsSelected: 'Selected only',
   scoreTotal: 'Total',
+  soundOn: 'Sound effects on',
+  soundOff: 'Sound effects off',
   behindChartIntro: 'The Cypher queries Relate runs for this seating chart.',
   paperTrail: 'The paper trail',
   receptionBrief: 'Reception brief',

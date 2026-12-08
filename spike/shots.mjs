@@ -1,6 +1,5 @@
-// Throwaway: capture the showpiece (40), the results screen, dark mode and a
-// narrow viewport so the redesign can be judged in the states the smoke test
-// does not screenshot.
+// Throwaway: capture the states the smoke test does not screenshot, so the
+// redesign can be judged by eye (showpiece, a beat, confetti, dark, narrow).
 import { chromium } from 'playwright';
 import { spawn } from 'node:child_process';
 import { setTimeout as delay } from 'node:timers/promises';
@@ -25,14 +24,18 @@ try {
   await page.waitForFunction(() => document.querySelectorAll('g.seat[data-seat-id]').length === 40, { timeout: 20000 });
   await page.waitForTimeout(300);
   await page.screenshot({ path: 'spike/shot-showpiece.png', fullPage: true });
+  await page.close();
+
+  page = await open({ viewport: { width: 1280, height: 900 } });
+  await page.click('#mode-toggle');
   await page.click('#start-reception');
   await page.waitForSelector('#beat .beat-card', { timeout: 15000 });
   await page.click('#step-btn');
   await page.waitForTimeout(200);
-  await page.screenshot({ path: 'spike/shot-showpiece-beat.png', fullPage: true });
+  await page.screenshot({ path: 'spike/shot-beat.png', fullPage: true });
   await page.click('#skip-btn');
   await page.waitForSelector('#results:not([hidden])', { timeout: 10000 });
-  await page.waitForTimeout(200);
+  await page.waitForTimeout(650);
   await page.screenshot({ path: 'spike/shot-results.png', fullPage: true });
   await page.close();
 

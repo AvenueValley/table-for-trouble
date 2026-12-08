@@ -14,12 +14,15 @@ import type { ViewSnapshot, EphemeralState } from './controller.js';
 import type { Wedding } from '../schema.js';
 import type { Incident } from './cascade.js';
 import { traitName } from './copy.js';
+import { portraitMarkup, PORTRAIT_SIZE } from './portraits.js';
 
 export const SEAT_R = 24;
 export const TABLE_R = 78;
 export const RING = 116;
-export const CARD_W = 70;
-export const CARD_H = 30;
+export const CARD_W = 88;
+export const CARD_H = 34;
+/** Portrait diameter on a board token, in SVG units. */
+const TOKEN_PORTRAIT = 30;
 /** Padding around the table centres in the viewBox, in SVG units. */
 const BOARD_PAD = 168;
 
@@ -270,7 +273,7 @@ function buildToken(id: string, name: string, traits: string[], side: string): S
   // circle beneath it (the outer <g> itself has no fill geometry).
   g.appendChild(el('rect', {
     class: 'token-hit', x: -CARD_W / 2 - 4, y: -CARD_H / 2 - 12,
-    width: CARD_W + 8, height: CARD_H + 18, rx: 6,
+    width: CARD_W + 8, height: CARD_H + 20, rx: 6,
   }));
   const art = el('g', { class: 'token-art' });
   art.appendChild(el('rect', { class: 'token-shadow', x: -CARD_W / 2, y: -CARD_H / 2 + 4, width: CARD_W, height: CARD_H, rx: 8 }));
@@ -280,14 +283,22 @@ function buildToken(id: string, name: string, traits: string[], side: string): S
     class: `place-card-fold side-${side === 'groom' ? 'groom' : 'bride'}`,
     x: -CARD_W / 2, y: -CARD_H / 2, width: CARD_W, height: 6, rx: 3,
   }));
-  // Monogram seal (left).
-  art.appendChild(el('circle', { class: 'token-circle', cx: -CARD_W / 2 + 12, cy: 3, r: 8.5 }));
-  const mono = el('text', { x: -CARD_W / 2 + 12, y: 3, class: 'token-circle-text' });
-  mono.textContent = name[0] ?? '?';
-  art.appendChild(mono);
+  // Portrait badge (left): the same face the lobby chip and beat card show.
+  // Built once with innerHTML (never the board itself), then only patched.
+  const scale = TOKEN_PORTRAIT / PORTRAIT_SIZE;
+  // Centre the badge just inside the plate's left edge (scale() is about the
+  // group's origin, so translate by the badge's top-left corner, not its centre).
+  const badgeX = -CARD_W / 2 + 3;
+  const badgeY = 1 - TOKEN_PORTRAIT / 2;
+  const portrait = el('g', {
+    class: 'token-portrait',
+    transform: `translate(${badgeX},${badgeY}) scale(${scale})`,
+  });
+  portrait.innerHTML = portraitMarkup(name, side, traits);
+  art.appendChild(portrait);
   // Name.
   const shown = placeName(name);
-  const label = el('text', { class: 'token-label', x: 12, y: shown.length > 5 ? 7 : 7.5, 'text-anchor': 'middle' });
+  const label = el('text', { class: 'token-label', x: 16, y: shown.length > 5 ? 6 : 6.5, 'text-anchor': 'middle' });
   if (shown.length > 5) label.setAttribute('data-long', '1');
   label.textContent = shown;
   art.appendChild(label);

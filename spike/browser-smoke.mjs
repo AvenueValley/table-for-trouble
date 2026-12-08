@@ -62,7 +62,21 @@ try {
   // ---- Visual identity (VISUAL_IDENTITY.md) ----
   const mastheadTitle = await page.locator('#game-title').textContent();
   log(mastheadTitle === 'Table for Trouble', 'masthead title', mastheadTitle ?? '');
-  log((await page.locator('#game-subtitle').textContent()) === 'Every place card has a past.', 'wedding subtitle');
+  log((await page.locator('#game-subtitle').textContent()) === 'You seat them. The room reacts.', 'game subtitle');
+  // ---- Portraits: every token, chip and beat card shows the same face ----
+  log(await page.locator('.guest-token .token-portrait .pt').count() === 8, 'every seated token carries a portrait',
+    String(await page.locator('.guest-token .token-portrait .pt').count()));
+  log(await page.locator('.token-portrait .pt-frame').count() === 8, 'portraits are framed');
+  // No name may be clipped by its portrait badge (measured, not assumed).
+  const clipped = await page.evaluate(() => [...document.querySelectorAll('.guest-token')].filter((t) => {
+    const port = t.querySelector('.token-portrait').getBoundingClientRect();
+    const lab = t.querySelector('.token-label').getBoundingClientRect();
+    return port.right > lab.left;
+  }).map((t) => t.querySelector('.token-label').textContent));
+  log(clipped.length === 0, 'no name is clipped by its portrait', JSON.stringify(clipped));
+  const distinct = await page.evaluate(() => new Set([...document.querySelectorAll('.guest-token .token-portrait')]
+    .map((g) => g.innerHTML)).size);
+  log(distinct === 8, 'all 8 portraits are different', String(distinct));
   log(await page.locator('.crest-mark').count() === 1, 'monogram crest in masthead');
   log(await page.locator('#ribbon-legend-rows .legend-row').count() === 7, 'ribbon key shows all 7 relationships', String(await page.locator('#ribbon-legend-rows .legend-row').count()));
   log(await page.locator('#trait-legend-rows .trait-legend-row').count() === 3, 'guest personality legend shows all 3 traits');
@@ -70,6 +84,23 @@ try {
   log(await page.evaluate(() => document.fonts.check('16px "TFT Serif"')), 'self-hosted TFT Serif font loads (no network)');
   const fonts = await page.evaluate(() => ['TFT Display', 'TFT Round', 'TFT Hand'].map((f) => document.fonts.check(`16px "${f}"`)));
   log(fonts.every(Boolean), 'the three new self-hosted faces load (no network)', JSON.stringify(fonts));
+
+  // ---- Sound: off by default, visible toggle, every recipe audible and unclipped ----
+  log(await page.locator('#sound-toggle').count() === 1 && await page.locator('#sound-toggle').isVisible(), 'sound toggle is visible in the masthead');
+  log(await page.locator('#sound-toggle').getAttribute('aria-pressed') === 'false', 'sound is off by default');
+  const peaks = await page.evaluate(async () => {
+    const m = await import('./app/ui/sound.js');
+    const out = {};
+    for (const n of m.SFX_NAMES) out[n] = Math.round((await m.recipePeak(n)) * 1000) / 1000;
+    return out;
+  });
+  const bad = Object.entries(peaks).filter(([, v]) => !(v > 0.02 && v < 0.99));
+  log(bad.length === 0, `all ${Object.keys(peaks).length} sound recipes are audible and do not clip`, JSON.stringify(bad));
+  await page.click('#sound-toggle');
+  log(await page.locator('#sound-toggle').getAttribute('aria-pressed') === 'true', 'sound toggle turns sound on');
+  log(await page.evaluate(() => localStorage.getItem('tft-sound')) === 'on', 'sound choice is remembered');
+  await page.click('#sound-toggle');
+  log(await page.locator('#sound-toggle').getAttribute('aria-pressed') === 'false', 'sound toggle turns sound off again');
 
   // ---- Game HUD (VISUAL_REVIEW.md §2.7): score, drama meter, stars, mode ----
   log(await page.locator('#drama-meter').count() === 1, 'drama meter is in the room header');
@@ -115,6 +146,11 @@ try {
   });
   log(await page.evaluate(() => window.__sameNode), 'seat DOM node survives a re-render (stable identity)');
 
+  // A move drops the token and floats a +/- chip over the pair (once, after the
+  // graph has answered — not on the stale pre-move render).
+  const chipsBefore = await page.locator('.float-chip').count();
+  log(chipsBefore === 0, 'no floating chips before a move', String(chipsBefore));
+
   // Tap-to-seat: g1 is selected; click the TOKEN sitting on seat s3 (the
   // realistic target — tokens are tagged with their seat id so this resolves
   // as a seat click and performs a swap).
@@ -129,6 +165,9 @@ try {
     return t?.getAttribute('transform');
   });
   log(before !== after, 'tap-to-seat (swap) moved the guest (transform changed)', `${before} -> ${after}`);
+  await page.waitForTimeout(450);
+  const chipsAfter = await page.locator('.float-chip').count();
+  log(chipsAfter <= 4, 'floating chips appear for the changed pairs only (no stale chips)', String(chipsAfter));
   log(await page.locator('.guest-token[data-guest-id="g1"]').getAttribute('data-seat-id') === 's3',
     'g1 token now tagged with seat s3');
 
@@ -178,6 +217,7 @@ try {
   // Wait for the first beat caption to appear (waves wrote to the graph).
   await page.waitForSelector('#beat .beat-card', { timeout: 15000 });
   log(await page.locator('#beat .beat-card').count() === 1, 'reception shows the first incident beat');
+  log(await page.locator('#beat .beat-who .pt-svg').count() >= 2, 'beat card shows the people involved');
   log(await page.locator('#reception-controls').isVisible(), 'reception controls appear');
   log(await page.locator('#start-reception').isHidden(), 'start button hidden during reception');
   log(await page.locator('svg.room.reception-active').count() === 1, 'room enters reception spotlight mode');
@@ -234,6 +274,16 @@ try {
   log(await page.locator('#results .verdict .star').count() === 3, 'results show a 3-star verdict');
   log(((await page.locator('#verdict-headline').textContent()) ?? '').length > 0, 'results show a verdict headline');
   log(await page.locator('#hud-stars .star.on').count() >= 0, 'HUD stars render in the results phase');
+  // The planted tutorial seating does not meet the calm brief, so there is no
+  // confetti; the canvas must exist and be empty. (Confetti on a met goal is
+  // covered by the second page below.)
+  const canvasPx = await page.evaluate(() => {
+    const c = document.getElementById('confetti');
+    const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
+    let n = 0; for (let i = 3; i < d.length; i += 4) if (d[i]) n++;
+    return n;
+  });
+  log(canvasPx === 0, 'no confetti when the brief is not met', String(canvasPx));
 
   // Back to seating re-enables seating (start button returns, spotlight clears).
   await page.click('#back-btn');
@@ -249,7 +299,48 @@ try {
   const title = await page.locator('#room-title').textContent();
   log(/Seed 42|16 guests/.test(title ?? ''), 'room title updates on level switch', title ?? '');
 
+  // ---- Confetti: a met goal throws paper once; leaving the results clears it ----
+  // The tutorial's planted seating produces 16 drama, which meets the Let It Burn
+  // goal of 14, so confetti must be thrown. (The calm run earlier did not meet
+  // its brief, and no confetti appeared there.)
+  await page.selectOption('#level-select', 'tutorial');
+  await page.waitForFunction(() => document.querySelectorAll('g.seat[data-seat-id]').length === 8, { timeout: 15000 });
+  await page.waitForTimeout(200);
+  await page.click('#mode-toggle');
+  await page.click('#start-reception');
+  await page.waitForSelector('#beat .beat-card', { timeout: 15000 });
+  await page.click('#skip-btn');
+  await page.waitForSelector('#results:not([hidden])', { timeout: 10000 });
+  await page.waitForTimeout(350);
+  const brief = await page.locator('#results .verdict .sub').textContent();
+  log(/at least 14 drama\. You finished with (1[4-9]|[2-9]\d)\./.test(brief ?? ''), 'Let It Burn brief is met on the tutorial', brief ?? '');
+  const confettiPx = await page.evaluate(() => {
+    const c = document.getElementById('confetti');
+    const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
+    let n = 0; for (let i = 3; i < d.length; i += 4) if (d[i]) n++;
+    return n;
+  });
+  log(confettiPx > 500, 'confetti is drawn when the goal is met', String(confettiPx));
+  log(await page.evaluate(() => getComputedStyle(document.getElementById('confetti')).pointerEvents) === 'none',
+    'confetti canvas never takes pointer input');
+  await page.click('#back-btn');
+  await page.waitForSelector('#start-reception:not([hidden])', { timeout: 10000 });
+  await page.waitForTimeout(200);
+  const clearedPx = await page.evaluate(() => {
+    const c = document.getElementById('confetti');
+    const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
+    let n = 0; for (let i = 3; i < d.length; i += 4) if (d[i]) n++;
+    return n;
+  });
+  log(clearedPx === 0, 'confetti is cleared when leaving the results', String(clearedPx));
+  await page.click('#mode-toggle');
+
   log(consoleErrors.length === 0, 'no console/page errors', consoleErrors.slice(0, 3).join(' | '));
+
+  // Back to the 16-guest level for the closing screenshot.
+  await page.selectOption('#level-select', 'mid');
+  await page.waitForFunction(() => document.querySelectorAll('g.seat[data-seat-id]').length === 16, { timeout: 15000 });
+  await page.waitForTimeout(300);
 
   // Capture a screenshot for the demo/video later.
   await page.screenshot({ path: 'spike/ui-screenshot.png', fullPage: true });

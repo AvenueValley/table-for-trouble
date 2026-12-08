@@ -14,6 +14,9 @@ import {
   buildRoom, patchRoom, patchReception, nearestSeat, levelLabel, patchTokenMood, dropToken, floatChips,
   clearFloatChips, seatPositions, type RoomNodes,
 } from './ui/render.js';
+import { portraitSvg } from './ui/portraits.js';
+import { Sound, type Sfx } from './ui/sound.js';
+import { Confetti } from './ui/confetti.js';
 import { incidentCaption, tableLabel, WAVE_LABELS } from './ui/cascade.js';
 import type { ReceptionView } from './ui/controller.js';
 import {
@@ -74,16 +77,28 @@ const meterNum = $('meter-num');
 const hudStars = $('hud-stars');
 const modeToggle = $<HTMLButtonElement>('mode-toggle');
 const ribbonToggle = $<HTMLButtonElement>('ribbon-toggle');
+const soundToggle = $<HTMLButtonElement>('sound-toggle');
+const confettiCanvas = $<HTMLCanvasElement>('confetti');
+const sound = new Sound();
+const confetti = new Confetti(confettiCanvas);
+const reducedMotion = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 let controller: GameController;
 let nodes: RoomNodes | null = null;
 let roomSignature = '';
 const nameOf = new Map<string, string>();
+/** Side + traits per guest, for portraits (from the last view snapshot). */
+const guestInfo = new Map<string, { name: string; side: string; traits: string[] }>();
 /** Guests whose seat changed in the last action (for the one-shot "drop" animation). */
 const justMoved = new Set<string>();
 /** Best star count per level+mode, from localStorage (session metadata, not game state). */
 const progress = loadProgress();
 let lastScore: number | null = null;
+
+/** Play a sound a moment later (the effects are synthesised, so timing is free). */
+function later(name: Sfx, ms: number): void {
+  setTimeout(() => sound.play(name), ms);
+}
 
 function loadProgress(): Record<string, number> {
   try { return JSON.parse(localStorage.getItem('tft-progress') ?? '{}') as Record<string, number>; }
@@ -120,7 +135,11 @@ function render(view: ViewSnapshot, ui: EphemeralState): void {
     roomSignature = sig;
   }
   nameOf.clear();
-  for (const g of view.guests) nameOf.set(g.guest, g.name);
+  guestInfo.clear();
+  for (const g of view.guests) {
+    nameOf.set(g.guest, g.name);
+    guestInfo.set(g.guest, { name: g.name, side: g.side, traits: g.traits });
+  }
 
   patchRoom(nodes, view, ui);
   patchReception(nodes, view.reception.active);
@@ -154,9 +173,7 @@ function renderLobby(view: ViewSnapshot, ui: EphemeralState): void {
     chip.type = 'button';
     chip.setAttribute('aria-pressed', String(ui.selectedGuest === g.guest));
     if (ui.selectedGuest === g.guest) chip.classList.add('selected');
-    const avatar = document.createElement('span');
-    avatar.className = 'chip-avatar';
-    avatar.textContent = initials(g.name);
+    const avatar = portraitSvg(g.name, g.side, g.traits);
     const name = document.createElement('span');
     name.textContent = g.name;
     chip.append(avatar, name);
@@ -224,7 +241,9 @@ function renderScore(view: ViewSnapshot): void {
 
   // A move shows its consequences where they happen: one-shot drop + floating
   // +/− chips over each pair whose rule matches involve a moved guest.
-  if (justMoved.size > 0) {
+  // moveGuest() renders twice: once "busy" with the OLD arrangement, once when
+  // the graph has answered. Chips and the drop must only fire on the second.
+  if (justMoved.size > 0 && !view.busy) {
     for (const g of justMoved) dropToken(nodes, g);
     const pos = seatPositions(view.room);
     const seatOf = new Map(view.seated.map((s) => [s.guest, s.seat]));
@@ -243,6 +262,10 @@ function renderScore(view: ViewSnapshot): void {
       chips.push({ x, y: y - 6, text: `${s.weight > 0 ? '+' : ''}${s.weight}`, neg: s.weight < 0 });
     }
     if (chips.length) floatChips(nodes, chips);
+    // Sound: the drop, then the verdict on the pairing.
+    sound.play('drop');
+    if (chips.some((c) => c.neg)) later('bad', 90);
+    else if (chips.length) later('good', 90);
     justMoved.clear();
   }
 }
@@ -403,6 +426,8 @@ function renderReception(view: ViewSnapshot): void {
   // Beat caption (one incident at a time). Mechanical facts stay on their own
   // line so "Seating score" and "Reception drama" never get conflated.
   beatEl.textContent = '';
+  const prevPhase = beatEl.dataset.phase ?? '';
+  beatEl.dataset.phase = r.phase;
   const prevIncidentId = beatEl.dataset.incidentId ?? '';
   const currentId = r.active?.id ?? '';
   beatEl.dataset.incidentId = currentId;
@@ -413,6 +438,14 @@ function renderReception(view: ViewSnapshot): void {
     const label = document.createElement('div');
     label.className = 'wave-label';
     label.textContent = WAVE_LABELS[r.active.wave] ?? `Wave ${r.active.wave}`;
+    // The people in this incident: a small portrait row (up to four).
+    const who = document.createElement('div');
+    who.className = 'beat-who';
+    for (const id of r.active.involved.slice(0, 4)) {
+      const info = guestInfo.get(id);
+      if (info) who.appendChild(portraitSvg(info.name, info.side, info.traits));
+    }
+    if (who.childElementCount) card.appendChild(who);
     const caption = document.createElement('p');
     caption.className = 'beat-caption';
     caption.textContent = incidentCaption(r.active, nameOf);
@@ -420,6 +453,8 @@ function renderReception(view: ViewSnapshot): void {
     count.className = 'beat-count';
     count.textContent = `+${r.active.severity} ${DRAMA_LABEL.toLowerCase()} · Incident ${r.cursor + 1} of ${r.timeline.length} · ${tableLabel(r.active.tbl)}`;
     card.append(label, caption, count);
+    // One pizzicato note per wave, when the beat changes.
+    if (currentId !== prevIncidentId) later((`pluck${Math.min(3, r.active.wave)}`) as Sfx, 60);
     beatEl.appendChild(card);
   } else if (inReception) {
     beatEl.appendChild(hintP(STATUS.receptionUnderway));
@@ -456,6 +491,9 @@ function renderReception(view: ViewSnapshot): void {
     whyPanel.hidden = true;
     whyPanel.textContent = '';
   }
+
+  // Leaving the results (back to seating / level switch) clears the confetti.
+  if (prevPhase === 'results' && !inResults) confetti.clear();
 
   // Results: "The Place Card Post" newspaper.
   if (inResults) {
@@ -521,6 +559,20 @@ function renderReception(view: ViewSnapshot): void {
     help.className = 'help';
     help.textContent = RESULTS.help;
     resultsEl.append(masthead, verdict, grid, help);
+    if (prevPhase !== 'results') {
+      if (g.met) {
+        sound.play('win');
+        for (let i = 1; i <= g.stars; i++) later((`star${i}`) as Sfx, 350 + i * 220);
+        confetti.burst({
+          seed: r.dramaTotal * 31 + g.stars * 7 + r.timeline.length,
+          colors: cssVars(['--accent', '--gold', '--sky', '--joy', '--panel', '--editorial']),
+          ink: cssVars(['--outline'])[0] ?? '#3B2330',
+          reduced: reducedMotion(),
+        });
+      } else {
+        sound.play('lose');
+      }
+    }
   } else {
     resultsEl.hidden = true;
     resultsEl.textContent = '';
@@ -543,15 +595,17 @@ function verdictHeadline(mode: 'calm' | 'burn', stars: number, incidents: number
   return 'A Quiet Night. The Editor Is Unimpressed.';
 }
 
+/** Read theme colours from CSS custom properties (so dark mode and Let It Burn follow). */
+function cssVars(names: string[]): string[] {
+  const cs = getComputedStyle(document.documentElement);
+  return names.map((n) => cs.getPropertyValue(n).trim()).filter(Boolean);
+}
+
 function hintP(text: string): HTMLParagraphElement {
   const p = document.createElement('p');
   p.className = 'beat-hint';
   p.textContent = text;
   return p;
-}
-
-function initials(name: string): string {
-  return name.split(/\s+/).slice(0, 2).map((p) => p[0] ?? '').join('').toUpperCase();
 }
 
 // ---------------------------------------------------------------------------
@@ -594,7 +648,11 @@ function activateDrag(): void {
   try { document.body.setPointerCapture(drag.pointerId); } catch { /* ignore */ }
   const g = document.createElement('div');
   g.className = 'drag-ghost';
-  g.textContent = nameOf.get(drag.guest) ?? drag.guest;
+  const info = guestInfo.get(drag.guest);
+  if (info) g.appendChild(portraitSvg(info.name, info.side, info.traits));
+  const label = document.createElement('span');
+  label.textContent = nameOf.get(drag.guest) ?? drag.guest;
+  g.appendChild(label);
   dragLayer.appendChild(g);
   drag.ghost = g;
   controller.selectGuest(drag.guest);
@@ -733,6 +791,7 @@ levelSelect.addEventListener('change', async () => {
   if (!l) return;
   controller.selectGuest(null);
   justMoved.clear();
+  confetti.clear();
   if (nodes) clearFloatChips(nodes);
   queriesEl.textContent = ''; // rebuild drawer for the level
   await controller.load(l.wedding());
@@ -741,8 +800,16 @@ levelSelect.addEventListener('change', async () => {
 // ---------------------------------------------------------------------------
 // Reception controls
 // ---------------------------------------------------------------------------
-startBtn.addEventListener('click', () => { void controller.startReception(); });
+startBtn.addEventListener('click', () => { sound.play('bells'); void controller.startReception(); });
+soundToggle.addEventListener('click', () => {
+  sound.setEnabled(!sound.enabled);
+  soundToggle.setAttribute('aria-pressed', String(sound.enabled));
+  soundToggle.title = sound.enabled ? LABELS.soundOn : LABELS.soundOff;
+});
+soundToggle.setAttribute('aria-pressed', String(sound.enabled));
+soundToggle.title = sound.enabled ? LABELS.soundOn : LABELS.soundOff;
 modeToggle.addEventListener('click', () => {
+  sound.play('pick');
   controller.setMode(controller.getView().goal.mode === 'calm' ? 'burn' : 'calm');
 });
 ribbonToggle.addEventListener('click', () => {
