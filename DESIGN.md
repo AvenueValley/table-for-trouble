@@ -229,16 +229,47 @@ Guest bios and the gossip column, generated from the incident chain. Templates
 are the default, so the game is complete without a key. This is the first thing
 to cut.
 
-## 10. Submission requirements
+## 10. Submission requirements — VERIFIED
 
-*From the transcript; re-verify manually — Devpost blocks automated fetch (403).*
+*Confirmed against the downloaded Devpost Overview and Rules pages in
+`attic/relate.devpost.com/` (Sections 1–12). Live Devpost returns 403 to
+automated fetch; these local copies are authoritative. See `LOG.md` for the
+full extraction.*
 
-- Public repo with the topic tag `relate`.
-- A persistent store that judges can open (our committed `.rl` files).
-- Setup instructions and a demo link or video (≤ 2 minutes).
-- A statement of Relate features, third-party tools and AI use. The rules
-  require describing significant AI assistance, so keep a short log of what the
-  agents built (this `LOG.md` doubles as that record).
+- **Deadline:** 6:00 PM PST Fri Dec 11, 2026 (= Dec 12, 2:00am UTC). Judging
+  Dec 12–16, winners Dec 17.
+- **Judging (100):** Relate & connected context 30 (explicitly includes *how
+  easily judges can follow instructions, run, and explore*), functionality 25,
+  usefulness 20, documentation & reproducibility 15, creativity 10.
+- **Checklist:** project description (use case + what connects to what); public
+  GitHub repo + README; **`relate` topic tag (required)**,
+  `relate-neo4j-hackathon` recommended; **persistent store (directory or single
+  file) judges can inspect** — in-memory data disappears, so "include the store
+  in your repo or show it in your demo"; working code with Relate running;
+  **demo video 1–2 minutes** (≤ 2 min in Rules §4); a statement of Product
+  capabilities, third-party tools, and AI tools.
+- **README must follow the prescribed template** and answer "how are you using
+  Relate, and why?": `# Project name` + one-line pitch, `## Use case`,
+  `## How it uses Relate` (Mode: in memory | directory | single file; why;
+  what the graph models), `## Setup and run`, `## Where the data lives` (path to
+  the persistent store).
+- **AI-assisted development:** allowed; significant AI use must be described
+  (`LOG.md` doubles as that record). Project must be started on/after Nov 11,
+  2026; reused code/libraries must be disclosed; an open-source license is
+  encouraged (add Apache-2.0/MIT).
+- **LLM/paid services:** judges supply their own keys; state provider + model +
+  where a judge enters the key; never commit keys. Our game needs **no key**.
+- **Content standards (Rules §10):** no obscene/offensive/**violent**/
+  defamatory/disparaging/illegal content, nothing that **promotes alcohol**,
+  illegal drugs, or tobacco, no harassment, no projects designed to harm or
+  attack systems. → Confirms the "kind humor" principle (§2.5): fictional
+  guests, walkouts/icy toasts/tearful speeches, no murder/heist/alcohol.
+- **Brand (Rules §8):** Relate is Apache-2.0; don't modify the logo/mascot;
+  don't imply Neo4j endorsement. We keep ownership of our code.
+
+The 30-pt and 15-pt criteria reward easy running/exploring and a clear README —
+so the committed `.rl` stores, one-command setup, query drawer, and a README in
+the template above directly earn points.
 
 ## 11. Schedule (re-cut from a Dec 8 start)
 
@@ -264,5 +295,7 @@ three levels, the cascade replay, or the README. The model-only fallback
 4. Round tables only, or a head table with a line of seats?
 5. How many relationship types can a player hold in their head? Seven may be
    two too many.
-6. Confirm the exact judging criteria weights and submission checklist from the
-   Devpost rules page manually (403 to automated fetch).
+6. ~~Confirm judging criteria weights and submission checklist~~ → **Resolved**
+   from the downloaded Devpost pages (see §10). Remaining submission work:
+   README in the prescribed template, ≤2-min video, `relate` topic tag,
+   AI-use statement, open-source license.

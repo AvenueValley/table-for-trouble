@@ -3,6 +3,14 @@
 Tracks completed work, decisions, concerns/open questions, and the TODO list.
 Evolving document; the design doc (`DESIGN.md`) is the spec, this is the ledger.
 
+## Commits
+
+| Hash | Subject | What |
+| --- | --- | --- |
+| `41ac62b` | `feat: foundation — Relate WASM spike, schema, adapter, rules, stores, browser proof` | Initial commit: everything in "Completed work" below. All checks green. |
+
+*(The `commit` tool could not see the repo before the first commit existed; used `git` via bash. With a HEAD now present it should work — if not, keep using bash.)*
+
 ## Context
 
 - **Project:** "Table for Trouble" — a wedding-seating puzzle for the [Relate by Neo4j hackathon](https://relate.devpost.com/). Guests have exes/feuds/debts/crushes; a social graph overlays a spatial one (seats/tables); press *Start the reception* and watch a drama cascade. Planner mode (import a real guest list) is the usefulness story.
@@ -26,7 +34,8 @@ Evolving document; the design doc (`DESIGN.md`) is the spec, this is the ledger.
 | D7 | **Cypher 25 / openCypher as the dialect.** Verified features available on WASM: quantified path patterns `((a)-[:R]->(b)){1,3}`, variable-length `*0..3`, `OPTIONAL MATCH … DELETE`, undirected matching, `COUNT {}`, `LET`/`CASE`, label expressions. | Confirmed by running the design doc's queries in the spike. |
 | D8 | TypeScript **NodeNext** with `.js` import specifiers, `verbatimModuleSyntax`. `tsc` 7 emits `.js` ES modules to `build/`; Node runs those compiled files for tests/scripts, and the browser loads them as static ES modules. One build, both runtimes. | Verified: `tsc 7` (native compiler) emits `.js` with relative `.js` specifiers; Node 24 runs `.ts` directly but does NOT remap `.js`→`.ts`, so we run the compiled `.js`. No bundler needed. |
 | D9 | **No Vite** (answer to the user's question). Would Vite help productivity? **No — it would hurt here.** | (1) Relate's glue must be loaded at runtime as static files from `public/relate/` precisely so a bundler doesn't rename/inline its relative `snippets/` + `.wasm` imports; the official docs use `/* @vite-ignore */` to *defeat* Vite. (2) Vite isn't installed; the user's Make+tsc7+Oxlint stack is already present and compiles cleanly. (3) `tsc`+`cp` produces browser-loadable ES modules with no config. A bundler adds a failure mode and nothing we need. |
-| D10 | Browser smoke test via **CDP** (`spike/browser-smoke.mjs`), not `--dump-dom`. | `--dump-dom` snapshots before the async worker/WASM init resolves; driving real headless Chromium over the DevTools Protocol with wall-clock polling gives a reliable result. The snap chromium is broken; used Playwright's cached `headless_shell` directly. |
+| D10 | Browser smoke test via **CDP** (`spike/browser-smoke.mjs`), not `--dump-dom`. | `--dump-dom` snapshots before the async worker/WASM init resolves; driving real headless Chromium over the DevTools Protocol with wall-clock polling gives a reliable result. The snap `/snap/bin/chromium` is broken (snap-confine cap_dac_override; bundled chrome needs newer glibc); used the **cached Playwright `headless_shell` binary directly**. |
+| D11 | **Playwright is NOT installed as a package.** Only its cached *browser binaries* exist (`~/.cache/ms-playwright/chromium_headless_shell-1169`, etc.). My smoke test uses the `headless_shell` binary + raw CDP (Node 24 global `fetch`/`WebSocket`), zero npm deps. | Answer to the user's question: Playwright *the library* isn't there; its downloaded browsers are, and that's enough. Consider installing `playwright` properly later if we want robust `waitForSelector`, screenshots for the video, or OPFS/trap testing — but the no-dep CDP driver works now and keeps the toolchain minimal. |
 
 ---
 
@@ -82,9 +91,66 @@ Drove real headless Chromium (Playwright's `headless_shell`, Chromium 136) via C
 
 ---
 
+## Rules & requirements — VERIFIED from downloaded pages
+
+The user downloaded the Devpost **Overview** and **Rules** pages to
+`attic/relate.devpost.com/` (`overview.html`, `rules.html`). Automated webfetch
+of live Devpost returns 403, but these local copies give the authoritative
+text. Extracted and read in full (Sections 1–12 + Overview). This **closes
+concern #1** — no manual re-check needed.
+
+Confirmed vs. Fable's transcript (everything in DESIGN.md §10 is correct):
+- **Deadline:** 6:00 PM PST Fri Dec 11, 2026 = **Dec 12, 2:00am UTC** (the UTC
+  conversion on the pages). Judging Dec 12–16, winners Dec 17. "4 more days" as
+  of the download.
+- **Judging (100 pts):** Relate & connected context 30, functionality 25,
+  usefulness 20, docs/reproducibility 15, creativity 10. The 30-pt criterion
+  explicitly includes "how easily judges can follow the instructions, run the
+  project, and explore it" → zero-friction setup is scored, not just nice.
+- **Submission checklist:** project description (use case + what connects to
+  what); public GitHub repo + README; **`relate` topic tag (required)**,
+  `relate-neo4j-hackathon` recommended; **persistent Relate store (directory or
+  single file) judges can inspect**; working code with Relate actually running;
+  **demo video 1–2 min** (≤2 min in Rules §4); statement of Product
+  capabilities, third-party tools, and AI tools.
+- **README template (prescribed):** must answer "how are you using Relate, and
+  why?" — with sections: `# Project name`, one-line pitch, `## Use case`,
+  `## How it uses Relate` (Mode: in memory | directory | single file; why this
+  mode; what the graph models), `## Setup and run`, `## Where the data lives`
+  (path to the persistent store). → Our README MUST use this shape.
+- **AI-assisted development:** allowed; "must describe any significant AI use
+  in your submission." `LOG.md` doubles as that record. Reused earlier code /
+  OSS libraries must be disclosed; only work during the Contest Period is
+  judged; project must be **started on/after Nov 11, 2026** (ours is).
+- **LLM/paid services:** judges supply their own API keys (Nov 27 amendment);
+  setup must state provider + model + where a judge enters the key; never commit
+  real keys. Our game needs **no key** — a plus.
+- **Content standards (Section 10):** bars "obscene, offensive, violent,
+  defamatory, disparaging, or illegal" content, content that "promotes alcohol,
+  illegal drugs, or tobacco", harassment, and "projects designed to harm others,
+  to attack or gain unauthorized access to systems". → **Fable's conduct
+  concern is REAL and confirmed**: no murder mysteries, no heist/hacking-attack
+  themes, no alcohol jokes. Our "kind humor" (walkouts, icy toasts, tearful
+  speeches, fictional guests) is the right call.
+- **Brand (Section 8):** Relate product is Apache-2.0; don't modify the Relate
+  logo/mascot; don't imply Neo4j endorsement. We keep ownership; an open-source
+  license is encouraged (add MIT/Apache-2.0).
+- **"Good to know":** in-memory data disappears when the app stops so judges
+  can't inspect it → **"Persist your graph. Include the store in your repo or
+  show it in your demo."** Our committed `.rl` stores directly satisfy this.
+  Entries that are only prompts / AI text with no running Relate integration
+  won't be considered.
+
+**Implication for us:** the 30-pt "connected context" criterion rewards easy
+running/exploring, and docs/reproducibility is 15 — so the README (in the
+prescribed template), the committed `.rl` stores, a one-command setup, and the
+query drawer directly earn points. Our biggest remaining deliverable gaps are
+the README, the ≤2-min video, the topic tag, and the actual playable game.
+
 ## Concerns & open questions
 
-1. **Devpost `/rules` and the judging-clarification forum topic return HTTP 403 to automated fetch.** The requirements in `DESIGN.md` §10 come from Fable's transcript; re-verify manually before submission (topic tag `relate`, persistent store, ≤2-min video, AI-use statement, third-party tools). *(Unchanged — needs a human.)*
+1. ~~Devpost 403 / re-verify requirements~~ → **RESOLVED** via the downloaded
+   local pages (see "Rules & requirements — VERIFIED" above).
 2. ~~Browser smoke test not yet run~~ → **DONE**, passes in real Chromium (see above). The `:memory:` path is proven. **Still untested in a real browser: OPFS (`RelateDb.open('opfs://…')`) and trap recovery** — lower priority; OPFS is optional.
 3. **OPFS is Chrome-only per docs** (checked on Chrome 157). Judges' browsers may differ → the game must still work fully from `:memory:` seeding; treat OPFS as optional persistence, not a requirement.
 4. **The "persistent store judges can open"** is a `.rl` file from the Node client, not the browser's OPFS store. Confirm a `.rl` produced by `@relate/relate@1.5.0` opens with the CLI the judges use (format forward-migration, no downgrade). *Build works; CLI round-trip not yet verified.*
@@ -117,9 +183,20 @@ Drove real headless Chromium (Playwright's `headless_shell`, Chromium 136) via C
 ### Then — the game (re-cut after spike review)
 - [ ] Seating UI (SVG room, drag from lobby), live sparks, running score.
 - [ ] Reception cascade (waves as single atomic statements, written to graph), replay, "why" chains.
-- [ ] Hint ("who should swap?"), three levels, seeded generator.
+- [ ] Hint ("who should swap?"), three levels (tutorial/mid/showpiece wired into UI).
 - [ ] Planner mode: CSV import, auto-seat, export (usefulness story).
-- [ ] Query drawer, README, ≤2-min video, AI-use log, `relate` topic tag.
+- [ ] Query drawer polish.
+
+### Submission deliverables (from verified checklist)
+- [ ] `README.md` in the **prescribed template** (§10): use case, how it uses
+      Relate (mode/why/graph model), setup and run, where the data lives.
+- [ ] `relate` topic tag on the public repo (+ `relate-neo4j-hackathon`), repo public.
+- [ ] Add an open-source license (Apache-2.0/MIT).
+- [ ] Statement of Relate capabilities / third-party tools / AI use (LOG.md + README).
+- [ ] ≤2-min demo video, accessible without login. (Playwright screenshots could
+      help here; library not installed — see D11.)
+- [ ] Confirm `.rl` stores committed and documented as "where the data lives".
+- [ ] Optional: install `playwright` for robust screenshots/OPFS/trap testing.
 
 ### Cut order if late
 LLM garnish → random weddings → wave 2 → auto-seat. **Never cut** three levels, cascade replay, README.
