@@ -135,6 +135,17 @@ RETURN a.id AS a, b.id AS b, t.id AS tbl
 ORDER BY a, b`,
     params: {},
   },
+  {
+    id: 'partners-adjacent',
+    label: 'Partners, adjacent',
+    weight: 1,
+    caption: '{a} and {b} are partners, seated together.',
+    statement: `${ADJACENT}
+MATCH (a)-[:PARTNER_OF]-(b)
+RETURN a.id AS a, b.id AS b, t.id AS tbl
+ORDER BY a, b`,
+    params: {},
+  },
 ];
 
 /** Fill a caption template with a result row's values. */
@@ -148,13 +159,47 @@ export function ruleScore(rule: Rule, rows: Record<string, unknown>[]): number {
 }
 
 /**
- * Compute the live score breakdown from a SCORE_ROWS result set (one query),
- * rather than running every SCORING_RULES statement on each render. This is a
- * PURE function so it is testable headlessly.
- *
- * Each row describes one social edge between two adjacent guests at the same
- * table. We map it to matching rules and count each rule once per (a,b) pair.
- * Returns deterministic, ordered lines with captions and a total.
+ * How each rule's row is projected into the unified result. Every rule's own
+ * RETURN/ORDER BY tail is stripped and replaced with this, so the rule
+ * PATTERNS live in exactly one place (SCORING_RULES) and the union is derived.
+ */
+const UNION_RETURN: Record<string, string> = {
+  'feud-adjacent': "a.id AS a, b.id AS b, '' AS c, t.id AS tbl",
+  'feud-same-table': "a.id AS a, b.id AS b, '' AS c, t.id AS tbl",
+  'ex-adjacent': "a.id AS a, b.id AS b, '' AS c, t.id AS tbl",
+  'ex-same-table': "a.id AS a, b.id AS b, '' AS c, t.id AS tbl",
+  'cornered': "a.id AS a, b.id AS b, '' AS c, t.id AS tbl",
+  'split-couple': "a.id AS a, b.id AS b, '' AS c, '' AS tbl",
+  'jealousy': "a.id AS a, b.id AS b, c.id AS c, t.id AS tbl",
+  'stranded': "g.id AS a, '' AS b, '' AS c, t.id AS tbl",
+  'good-company': "a.id AS a, b.id AS b, '' AS c, t.id AS tbl",
+  'partners-adjacent': "a.id AS a, b.id AS b, '' AS c, t.id AS tbl",
+};
+
+/**
+ * ONE statement that evaluates every scoring rule (GAMEPLAN bet 1): each rule
+ * runs as a `CALL { … }` subquery and the rows are combined with UNION ALL.
+ * Returns `rule, a, b, c, tbl` — the live "Seating score" is a fold over these
+ * rows, so the number the HUD shows is the whole rule set, not just adjacency.
+ */
+export function unifiedScoreStatement(): string {
+  const parts = SCORING_RULES.map((r) => {
+    const cols = UNION_RETURN[r.id];
+    if (!cols) throw new Error(`no union projection for rule ${r.id}`);
+    const body = r.statement.replace(/\nRETURN [^\n]*(?:\nORDER BY [^\n]*)?\s*$/, '');
+    return `CALL {
+${body}
+RETURN '${r.id}' AS rule, ${cols}
+}`;
+  });
+  return `${parts.join('\nUNION ALL\n')}
+RETURN rule, a, b, c, tbl
+ORDER BY rule, a, b, c`;
+}
+
+/**
+ * Compute the live score breakdown from unified-statement rows (one row per
+ * rule match). A PURE function, so it is testable headlessly.
  */
 export interface ScoreLine {
   rule: string;
@@ -169,40 +214,19 @@ export interface ScoreBreakdown {
   lines: ScoreLine[];
 }
 
-/** Which of our rules apply to a given (kind, adjacency) pair, and their weights. */
-function rulesForPair(kind: string): { id: string; caption: string; weight: number }[] {
-  switch (kind) {
-    case 'FEUDS_WITH':
-      return [{ id: 'feud-adjacent', caption: '{a} and {b} are feuding, seated side by side.', weight: -4 }];
-    case 'EX_OF':
-      return [{ id: 'ex-adjacent', caption: '{a} and {b} are exes, seated side by side.', weight: -3 }];
-    case 'FRIENDS_WITH':
-      return [{ id: 'good-company', caption: '{a} and {b} are friends, seated together.', weight: 1 }];
-    case 'OWES':
-      return [{ id: 'cornered', caption: '{a} owes {b}, trapped next to each other.', weight: -2 }];
-    case 'PARTNER_OF':
-      return [{ id: 'good-company', caption: '{a} and {b} are partners, seated together.', weight: 1 }];
-    default:
-      return [];
-  }
-}
-
-export function scoreFromRows(rows: Record<string, unknown>[]): ScoreBreakdown {
-  // name lookup is filled in by the caller via `resolveNames`; here we build
-  // id-based captions. The UI swaps {a}/{b} for names before display.
+export function scoreFromRuleRows(rows: Record<string, unknown>[]): ScoreBreakdown {
   const byRule = new Map<string, ScoreLine>();
   for (const row of rows) {
-    const kind = String(row['kind'] ?? '');
-    for (const r of rulesForPair(kind)) {
-      const key = r.id;
-      let line = byRule.get(key);
-      if (!line) {
-        line = { rule: key, caption: r.caption, weight: r.weight, count: 0, contribution: 0 };
-        byRule.set(key, line);
-      }
-      line.count++;
-      line.contribution = line.weight * line.count;
+    const id = String(row['rule'] ?? '');
+    const rule = SCORING_RULES.find((r) => r.id === id);
+    if (!rule) continue;
+    let line = byRule.get(id);
+    if (!line) {
+      line = { rule: id, caption: rule.caption, weight: rule.weight, count: 0, contribution: 0 };
+      byRule.set(id, line);
     }
+    line.count++;
+    line.contribution = line.weight * line.count;
   }
   const lines = [...byRule.values()].sort((x, y) => x.rule.localeCompare(y.rule));
   const total = lines.reduce((s, l) => s + l.contribution, 0);

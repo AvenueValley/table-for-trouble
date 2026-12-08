@@ -10,12 +10,15 @@ import { levelById, LEVEL_IDS } from './levels.js';
 import { generateWedding } from './gen.js';
 import type { Wedding } from './schema.js';
 import { GameController, type ViewSnapshot, type EphemeralState } from './ui/controller.js';
-import { buildRoom, patchRoom, patchReception, nearestSeat, levelLabel, type RoomNodes } from './ui/render.js';
-import { incidentCaption, WAVE_LABELS } from './ui/cascade.js';
+import {
+  buildRoom, patchRoom, patchReception, nearestSeat, levelLabel, patchTokenMood, dropToken, floatChips,
+  clearFloatChips, seatPositions, type RoomNodes,
+} from './ui/render.js';
+import { incidentCaption, tableLabel, WAVE_LABELS } from './ui/cascade.js';
 import type { ReceptionView } from './ui/controller.js';
 import {
   TITLE, SUBTITLE, HOW_TO_PLAY, ENGINE_LINE, LABELS, CONTROLS, STATUS,
-  SCORE_LABEL, DRAMA_LABEL, RESULTS,
+  SCORE_LABEL, DRAMA_LABEL, RESULTS, MODES, TRAITS,
   RIBBON_ORDER, relationshipLabel, TRAIT_ORDER, traitName,
 } from './ui/copy.js';
 
@@ -62,11 +65,47 @@ const howToPlay = $('how-to-play');
 const levelPickerLabel = $('level-picker-label');
 const queriesSummary = $('queries-summary');
 const queriesIntro = $('queries-intro');
+// HUD
+const meterEl = $('drama-meter');
+const meterLabel = $('meter-label');
+const meterFill = $('meter-fill');
+const meterGoal = $('meter-goal');
+const meterNum = $('meter-num');
+const hudStars = $('hud-stars');
+const modeToggle = $<HTMLButtonElement>('mode-toggle');
+const ribbonToggle = $<HTMLButtonElement>('ribbon-toggle');
 
 let controller: GameController;
 let nodes: RoomNodes | null = null;
 let roomSignature = '';
 const nameOf = new Map<string, string>();
+/** Guests whose seat changed in the last action (for the one-shot "drop" animation). */
+const justMoved = new Set<string>();
+/** Best star count per level+mode, from localStorage (session metadata, not game state). */
+const progress = loadProgress();
+let lastScore: number | null = null;
+
+function loadProgress(): Record<string, number> {
+  try { return JSON.parse(localStorage.getItem('tft-progress') ?? '{}') as Record<string, number>; }
+  catch { return {}; }
+}
+function saveProgress(): void {
+  try { localStorage.setItem('tft-progress', JSON.stringify(progress)); } catch { /* private mode */ }
+}
+function starSvg(on: boolean): SVGSVGElement {
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  svg.setAttribute('viewBox', '0 0 24 24');
+  svg.setAttribute('class', `star${on ? ' on' : ''}`);
+  svg.setAttribute('aria-hidden', 'true');
+  const p = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+  p.setAttribute('class', 'star-shape');
+  p.setAttribute('d', 'M12 2.6l2.9 6 6.5.9-4.7 4.6 1.1 6.5L12 17.5l-5.8 3.1 1.1-6.5L2.6 9.5l6.5-.9z');
+  svg.appendChild(p);
+  return svg;
+}
+function fillStars(el: HTMLElement, n: number): void {
+  el.replaceChildren(starSvg(n >= 1), starSvg(n >= 2), starSvg(n >= 3));
+}
 
 // ---------------------------------------------------------------------------
 // Render (patched, never full innerHTML of the board)
@@ -85,8 +124,10 @@ function render(view: ViewSnapshot, ui: EphemeralState): void {
 
   patchRoom(nodes, view, ui);
   patchReception(nodes, view.reception.active);
+  nodes.svg.classList.toggle('dense', view.guests.length > 20 && ui.ribbons === 'all' && ui.selectedGuest === null);
   renderLobby(view, ui);
   renderScore(view);
+  renderHud(view, ui);
   renderQueries(view);
   renderReception(view);
   roomTitle.textContent = levelLabel(view.level);
@@ -132,8 +173,21 @@ function renderLobby(view: ViewSnapshot, ui: EphemeralState): void {
 
 function renderScore(view: ViewSnapshot): void {
   const t = view.score.total;
-  scoreEl.textContent = `${SCORE_LABEL} ${t >= 0 ? '+' : ''}${t}`;
+  scoreEl.textContent = '';
+  const lbl = document.createElement('span');
+  lbl.className = 'lbl';
+  lbl.textContent = SCORE_LABEL;
+  const num = document.createElement('span');
+  num.textContent = `${t >= 0 ? '+' : ''}${t}`;
+  scoreEl.append(lbl, num);
   scoreEl.className = `score-badge ${t < 0 ? 'neg' : t > 0 ? 'pos' : ''}`;
+  // The score "pops" when it changes (one-shot, reduced-motion gated).
+  if (lastScore !== null && lastScore !== t) {
+    scoreEl.classList.remove('pop');
+    requestAnimationFrame(() => scoreEl.classList.add('pop'));
+  }
+  lastScore = t;
+
   sparksEl.textContent = '';
   if (view.sparks.length === 0) {
     const e = document.createElement('div');
@@ -141,20 +195,97 @@ function renderScore(view: ViewSnapshot): void {
     e.textContent = STATUS.noNotes;
     sparksEl.appendChild(e);
   }
+  const bad = new Set<string>();
+  const good = new Set<string>();
   for (const s of view.sparks) {
     const div = document.createElement('div');
     div.className = `spark ${s.weight < 0 ? 'neg' : s.weight > 0 ? 'pos' : 'neutral'}`;
-    div.textContent = `${s.caption}${s.weight !== 0 ? ` (${s.weight > 0 ? '+' : ''}${s.weight})` : ''}`;
+    const w = document.createElement('span');
+    w.className = 'w';
+    w.textContent = `${s.weight > 0 ? '+' : ''}${s.weight}`;
+    const text = document.createElement('span');
+    text.textContent = s.caption;
+    div.append(w, text);
     sparksEl.appendChild(div);
+    if (s.weight < 0) { bad.add(s.a); if (s.b) bad.add(s.b); }
+    else if (s.weight > 0) { good.add(s.a); if (s.b) good.add(s.b); }
   }
   const total = document.createElement('div');
   total.className = 'score-line';
-  const lbl = document.createElement('span');
-  lbl.textContent = 'Total from adjacency';
+  const tl = document.createElement('span');
+  tl.textContent = LABELS.scoreTotal;
   const val = document.createElement('strong');
   val.textContent = `${t >= 0 ? '+' : ''}${t}`;
-  total.append(lbl, val);
+  total.append(tl, val);
   sparksEl.appendChild(total);
+
+  if (!nodes) return;
+  patchTokenMood(nodes, bad, good);
+
+  // A move shows its consequences where they happen: one-shot drop + floating
+  // +/− chips over each pair whose rule matches involve a moved guest.
+  if (justMoved.size > 0) {
+    for (const g of justMoved) dropToken(nodes, g);
+    const pos = seatPositions(view.room);
+    const seatOf = new Map(view.seated.map((s) => [s.guest, s.seat]));
+    const chips: { x: number; y: number; text: string; neg: boolean }[] = [];
+    const seen = new Set<string>();
+    for (const s of view.sparks) {
+      const pa = pos.get(seatOf.get(s.a) ?? '');
+      const pb = s.b ? pos.get(seatOf.get(s.b) ?? '') : undefined;
+      if (!pa) continue;
+      if (!justMoved.has(s.a) && !(s.b && justMoved.has(s.b))) continue;
+      const key = `${s.a}|${s.b}|${s.kind}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      const x = pb ? (pa.x + pb.x) / 2 : pa.x;
+      const y = pb ? (pa.y + pb.y) / 2 : pa.y;
+      chips.push({ x, y: y - 6, text: `${s.weight > 0 ? '+' : ''}${s.weight}`, neg: s.weight < 0 });
+    }
+    if (chips.length) floatChips(nodes, chips);
+    justMoved.clear();
+  }
+}
+
+/** The game HUD: drama meter against the goal, star slots, mode toggle. */
+function renderHud(view: ViewSnapshot, ui: EphemeralState): void {
+  const g = view.goal;
+  const drama = view.dramaSoFar;
+  meterLabel.textContent = LABELS.dramaMeter;
+  meterNum.textContent = `${drama} / ${g.target}`;
+  meterFill.style.width = `${Math.min(100, (drama / g.scale) * 100)}%`;
+  meterGoal.style.left = `${Math.min(100, (g.target / g.scale) * 100)}%`;
+  meterEl.classList.toggle('over', g.mode === 'calm' && drama > g.target);
+  meterEl.classList.toggle('win', g.met && view.reception.phase !== 'seating');
+  meterEl.setAttribute('aria-label',
+    `${DRAMA_LABEL}: ${drama}. ${g.mode === 'calm' ? 'Goal: at most' : 'Goal: at least'} ${g.target}.`);
+
+  const shown = view.reception.phase === 'seating' ? 0 : g.stars;
+  fillStars(hudStars, shown);
+  hudStars.setAttribute('aria-label', view.reception.phase === 'seating'
+    ? 'Stars are awarded after the reception'
+    : `${shown} of 3 stars`);
+
+  const burn = g.mode === 'burn';
+  modeToggle.textContent = burn ? MODES.calm.name : MODES.burn.name;
+  modeToggle.setAttribute('aria-pressed', String(burn));
+  document.documentElement.dataset.goal = burn ? 'let-it-burn' : 'happily-ever-after';
+
+  const only = ui.ribbons === 'selected';
+  ribbonToggle.textContent = only ? LABELS.ribbonsAll : LABELS.ribbonsSelected;
+  ribbonToggle.setAttribute('aria-pressed', String(only));
+
+  // Record the best result for this level + mode (session metadata).
+  if (view.reception.phase === 'results' && g.stars > 0) {
+    const key = `${view.level.id}:${g.mode}`;
+    if ((progress[key] ?? 0) < g.stars) {
+      progress[key] = g.stars;
+      saveProgress();
+      const opt = levelSelect.querySelector(`option[value="${levelSelect.value}"]`);
+      const l = LEVELS.find((x) => x.id === levelSelect.value);
+      if (opt && l) opt.textContent = levelOptionLabel(l.id, l.label);
+    }
+  }
 }
 
 function renderQueries(view: ViewSnapshot): void {
@@ -202,13 +333,22 @@ function buildLegends(): void {
     const row = document.createElement('div');
     row.className = 'legend-row';
     const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-    svg.setAttribute('viewBox', '0 0 34 10');
+    svg.setAttribute('viewBox', '0 0 46 14');
+    const ink = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+    ink.setAttribute('x1', '1'); ink.setAttribute('y1', '7');
+    ink.setAttribute('x2', '45'); ink.setAttribute('y2', '7');
+    ink.setAttribute('class', `string-ink ink-${kind.toLowerCase()}`);
     const line = document.createElementNS('http://www.w3.org/2000/svg', 'line');
-    line.setAttribute('x1', '1'); line.setAttribute('y1', '5');
-    line.setAttribute('x2', '33'); line.setAttribute('y2', '5');
+    line.setAttribute('x1', '1'); line.setAttribute('y1', '7');
+    line.setAttribute('x2', '45'); line.setAttribute('y2', '7');
     line.setAttribute('class', `string string-${kind.toLowerCase()}`);
-    line.setAttribute('style', 'opacity:1');
-    svg.appendChild(line);
+    svg.append(ink, line);
+    if (kind === 'OWES' || kind === 'CRUSH_ON') {
+      const arrow = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+      arrow.setAttribute('class', `ribbon-arrow ${kind === 'OWES' ? 'open owes' : 'solid'}`);
+      arrow.setAttribute('d', 'M45 7 L33 1.5 L33 12.5 Z');
+      svg.appendChild(arrow);
+    }
     const lk = document.createElement('span');
     lk.className = 'lk';
     lk.textContent = relationshipLabel(kind);
@@ -226,11 +366,12 @@ function buildLegends(): void {
     use.setAttribute('width', '12'); use.setAttribute('height', '12');
     svg.appendChild(use);
     const name = document.createElement('span');
+    name.className = 'tn';
     name.textContent = traitName(trait);
-    // Mechanic text hidden until traits are wired into the waves (honesty gate).
+    // Traits are wired into the waves (cascade.ts), so the mechanic text is shown.
     const tm = document.createElement('span');
     tm.className = 'tm';
-    tm.textContent = ''; // populated only once TRAITS[trait].mechanic is implemented
+    tm.textContent = TRAITS[trait]?.mechanic ?? '';
     row.append(svg, name, tm);
     traitLegendRows.appendChild(row);
   }
@@ -277,7 +418,7 @@ function renderReception(view: ViewSnapshot): void {
     caption.textContent = incidentCaption(r.active, nameOf);
     const count = document.createElement('div');
     count.className = 'beat-count';
-    count.textContent = `+${r.active.severity} ${DRAMA_LABEL.toLowerCase()} · Incident ${r.cursor + 1} of ${r.timeline.length} · ${r.active.tbl}`;
+    count.textContent = `+${r.active.severity} ${DRAMA_LABEL.toLowerCase()} · Incident ${r.cursor + 1} of ${r.timeline.length} · ${tableLabel(r.active.tbl)}`;
     card.append(label, caption, count);
     beatEl.appendChild(card);
   } else if (inReception) {
@@ -332,6 +473,27 @@ function renderReception(view: ViewSnapshot): void {
     deck.className = 'deck';
     deck.textContent = RESULTS.deck;
     masthead.append(paper, edition, deck);
+
+    // The verdict: did the reception meet its brief, and how many stars.
+    const g = view.goal;
+    const verdict = document.createElement('div');
+    verdict.className = 'verdict';
+    const stars = document.createElement('div');
+    stars.className = 'stars big';
+    fillStars(stars, g.stars);
+    stars.setAttribute('role', 'img');
+    stars.setAttribute('aria-label', `${g.stars} of 3 stars`);
+    const headline = document.createElement('p');
+    headline.className = 'headline';
+    headline.id = 'verdict-headline';
+    headline.textContent = verdictHeadline(g.mode, g.stars, r.timeline.length);
+    const sub = document.createElement('p');
+    sub.className = 'sub';
+    sub.textContent = g.mode === 'calm'
+      ? `Brief: ${g.target} drama or less. You finished with ${r.dramaTotal}.`
+      : `Brief: at least ${g.target} drama. You finished with ${r.dramaTotal}.`;
+    verdict.append(stars, headline, sub);
+
     const grid = document.createElement('div');
     grid.className = 'result-grid';
     const waves = new Map<number, number>();
@@ -343,6 +505,7 @@ function renderReception(view: ViewSnapshot): void {
       { label: `${WAVE_LABELS[1]} · ${waves.get(1) ?? 0}`, value: String(waves.get(1) ?? 0) },
       { label: `${WAVE_LABELS[2]} · ${waves.get(2) ?? 0}`, value: String(waves.get(2) ?? 0) },
       { label: RESULTS.seatingScore, value: `${view.score.total >= 0 ? '+' : ''}${view.score.total}` },
+      { label: `${LABELS.goal} (${g.mode === 'calm' ? 'at most' : 'at least'})`, value: String(g.target) },
     ];
     for (const s of stats) {
       const wrap = document.createElement('div');
@@ -357,12 +520,27 @@ function renderReception(view: ViewSnapshot): void {
     const help = document.createElement('div');
     help.className = 'help';
     help.textContent = RESULTS.help;
-    resultsEl.append(masthead, grid, help);
+    resultsEl.append(masthead, verdict, grid, help);
   } else {
     resultsEl.hidden = true;
     resultsEl.textContent = '';
   }
   receptionEl.classList.toggle('active', r.phase !== 'seating');
+}
+
+/** The morning-after headline, from the mode and the stars earned. */
+function verdictHeadline(mode: 'calm' | 'burn', stars: number, incidents: number): string {
+  if (mode === 'calm') {
+    if (incidents === 0) return 'Not so much as a raised eyebrow.';
+    if (stars >= 3) return 'Place-card perfection.';
+    if (stars === 2) return 'Hardly a Raised Eyebrow';
+    if (stars === 1) return 'A Lively Reception';
+    return 'The Place Cards Have Some Explaining to Do';
+  }
+  if (stars >= 3) return 'Tomorrow’s Column Writes Itself';
+  if (stars === 2) return 'A Very Readable Evening';
+  if (stars === 1) return 'A Lovely Day, but a Very Thin Column';
+  return 'A Quiet Night. The Editor Is Unimpressed.';
 }
 
 function hintP(text: string): HTMLParagraphElement {
@@ -438,7 +616,7 @@ function endDrag(commit: boolean, x: number, y: number): void {
   if (d.active) {
     const seat = nodes ? nearestSeat(nodes.svg, x, y) : null;
     controller.hoverSeat(null);
-    if (commit && seat) controller.moveGuest(d.guest, seat);
+    if (commit && seat) { justMoved.add(d.guest); void controller.moveGuest(d.guest, seat); }
     // A completed drag must not also fire a click -> suppress the next click.
     suppressClick = true;
   }
@@ -496,7 +674,8 @@ document.addEventListener('click', (e) => {
   const guest = guestFromEvent(e.target);
   const ui = controller.getUI();
   if (seat && ui.selectedGuest) {
-    controller.moveGuest(ui.selectedGuest, seat);
+    justMoved.add(ui.selectedGuest);
+    void controller.moveGuest(ui.selectedGuest, seat);
     controller.selectGuest(null);
     return;
   }
@@ -520,7 +699,7 @@ document.addEventListener('keydown', (e) => {
   const seat = seatFromEvent(target);
   const guest = guestFromEvent(target);
   const ui = controller.getUI();
-  if (seat && ui.selectedGuest) { e.preventDefault(); controller.moveGuest(ui.selectedGuest, seat); controller.selectGuest(null); }
+  if (seat && ui.selectedGuest) { e.preventDefault(); justMoved.add(ui.selectedGuest); void controller.moveGuest(ui.selectedGuest, seat); controller.selectGuest(null); }
   else if (guest) { e.preventDefault(); controller.selectGuest(ui.selectedGuest === guest ? null : guest); }
 });
 
@@ -539,13 +718,22 @@ board.addEventListener('contextmenu', (e) => {
 for (const l of LEVELS) {
   const opt = document.createElement('option');
   opt.value = l.id;
-  opt.textContent = l.label;
+  opt.textContent = levelOptionLabel(l.id, l.label);
   levelSelect.appendChild(opt);
+}
+
+/** "The Intimate Wedding · 8 — ★★☆" from the stored progress. */
+function levelOptionLabel(id: string, label: string): string {
+  const best = Math.max(progress[`${id}:calm`] ?? 0, progress[`${id}:burn`] ?? 0);
+  if (best === 0) return label;
+  return `${label} — ${'★'.repeat(best)}${'☆'.repeat(3 - best)}`;
 }
 levelSelect.addEventListener('change', async () => {
   const l = LEVELS.find((x) => x.id === levelSelect.value);
   if (!l) return;
   controller.selectGuest(null);
+  justMoved.clear();
+  if (nodes) clearFloatChips(nodes);
   queriesEl.textContent = ''; // rebuild drawer for the level
   await controller.load(l.wedding());
 });
@@ -554,6 +742,12 @@ levelSelect.addEventListener('change', async () => {
 // Reception controls
 // ---------------------------------------------------------------------------
 startBtn.addEventListener('click', () => { void controller.startReception(); });
+modeToggle.addEventListener('click', () => {
+  controller.setMode(controller.getView().goal.mode === 'calm' ? 'burn' : 'calm');
+});
+ribbonToggle.addEventListener('click', () => {
+  controller.setRibbons(controller.getUI().ribbons === 'all' ? 'selected' : 'all');
+});
 playPauseBtn.addEventListener('click', () => {
   const r = controller.getView().reception;
   if (r.playing) controller.pause();

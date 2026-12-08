@@ -10,18 +10,32 @@
 
 import type { Engine } from '../db/engine.js';
 import type { Wedding } from '../schema.js';
-import { scoreFromRows, SCORING_RULES, caption } from '../rules.js';
+import { scoreFromRuleRows, SCORING_RULES, caption } from '../rules.js';
 import {
   SEATED_GUESTS, LOBBY_GUESTS, ALL_GUESTS, SOCIAL_EDGES, TABLES, SEATS,
-  NEAR_EDGES, SCORE_ROWS, MOVE_OR_SWAP, UNSEAT,
+  NEAR_EDGES, SCORE_UNION, MOVE_OR_SWAP, UNSEAT,
 } from './queries.js';
 import { seedStatements } from '../db/seed.js';
 import {
-  WAVE0, WAVE1, WAVE2, NORMALIZE_SEQ, CLEAR_CASCADE, TIMELINE, WHY_CHAIN,
+  WAVE0, WAVE1, WAVE2, WAVE3, NORMALIZE_SEQ, CLEAR_CASCADE, TIMELINE, WHY_CHAIN,
   type Incident,
 } from './cascade.js';
+import { goalFor, starsFor, type GoalMode } from './goals.js';
 
 export type Phase = 'seating' | 'reception' | 'results';
+
+/** The goal the player is playing toward (Happily Ever After / Let It Burn). */
+export interface GoalView {
+  mode: GoalMode;
+  /** Drama total to stay at or below (calm) or reach (burn). */
+  target: number;
+  /** True when the target is met for the current drama total. */
+  met: boolean;
+  /** 0..3, only meaningful once the reception has run. */
+  stars: number;
+  /** The meter scale: the drama value at which the bar is full. */
+  scale: number;
+}
 
 /** Everything the UI needs to play the cascade. The timeline is a disposable
  * query result; cursor/playing/why are ephemeral UI state (never a 2nd model). */
@@ -49,10 +63,13 @@ export interface ViewSnapshot {
   lobby: { guest: string; name: string; side: string; traits: string[]; bio: string }[];
   guests: { guest: string; name: string; side: string; traits: string[]; bio: string }[];
   social: { a: string; b: string; kind: string }[];
-  score: ReturnType<typeof scoreFromRows>;
+  score: ReturnType<typeof scoreFromRuleRows>;
   /** One caption per rule match, for the live-sparks list. */
   sparks: { kind: string; a: string; b: string; caption: string; weight: number }[];
   ruleQueries: { label: string; statement: string; weight: number }[];
+  /** Live drama so far: 0 while seating, the running total during the reception. */
+  dramaSoFar: number;
+  goal: GoalView;
   reception: ReceptionView;
   error: string | null;
   busy: boolean;
@@ -61,6 +78,8 @@ export interface ViewSnapshot {
 export interface EphemeralState {
   selectedGuest: string | null;
   hoverSeat: string | null;
+  /** "all" shows every ribbon; "selected" only the picked guest's. */
+  ribbons: 'all' | 'selected';
 }
 
 export type ViewListener = (view: ViewSnapshot, ui: EphemeralState) => void;
@@ -74,7 +93,10 @@ export class GameController {
   private level: Wedding;
   private listener: ViewListener;
   private view: ViewSnapshot;
-  private ui: EphemeralState = { selectedGuest: null, hoverSeat: null };
+  private ui: EphemeralState = { selectedGuest: null, hoverSeat: null, ribbons: 'all' };
+  private mode: GoalMode = 'calm';
+  /** Session metadata (not game state): true once a run has reached its results. */
+  private finished = false;
   private revision = 0;
   private queue: Promise<void> = Promise.resolve();
   /** One cancellable replay controller: a generation token. Timers/animations
@@ -93,8 +115,40 @@ export class GameController {
       score: { total: 0, lines: [] }, sparks: [],
       ruleQueries: SCORING_RULES.map((r) => ({ label: r.label, statement: r.statement, weight: r.weight })),
       reception: emptyReception(),
+      dramaSoFar: 0,
+      goal: { mode: 'calm', target: 0, met: false, stars: 0, scale: 1 },
       error: null, busy: false,
     };
+    this.view.goal = this.computeGoal();
+  }
+
+  /** The goal for the current level + mode, judged against the drama so far. */
+  private computeGoal(): GoalView {
+    const target = goalFor(this.level, this.mode);
+    const drama = this.view.dramaSoFar;
+    const met = this.mode === 'calm' ? drama <= target : drama >= target;
+    return {
+      mode: this.mode,
+      target,
+      met,
+      stars: this.finished ? starsFor(this.level, this.mode, this.view.reception.dramaTotal) : 0,
+      scale: Math.max(target * 1.5, this.view.reception.dramaTotal, 1),
+    };
+  }
+
+  /** Switch the goal mode (calm <-> burn). Re-judges the same reception. */
+  setMode(mode: GoalMode): void {
+    if (mode === this.mode) return;
+    this.mode = mode;
+    this.view.goal = this.computeGoal();
+    this.emit();
+  }
+
+  /** Show every ribbon or only the selected guest's. */
+  setRibbons(show: 'all' | 'selected'): void {
+    if (this.ui.ribbons === show) return;
+    this.ui.ribbons = show;
+    this.emit();
   }
 
   /** Serialize every action: no two run concurrently, no stale render wins. */
@@ -109,7 +163,9 @@ export class GameController {
     return this.enqueue(async () => {
       const myRev = ++this.revision;
       this.cancelPlayback();
+      this.finished = false;
       this.view.reception = emptyReception();
+      this.view.dramaSoFar = 0;
       this.view.busy = true;
       this.view.error = null;
       this.emit();
@@ -154,7 +210,7 @@ export class GameController {
       this.engine.run(LOBBY_GUESTS),
       this.engine.run(ALL_GUESTS),
       this.engine.run(SOCIAL_EDGES),
-      this.engine.run(SCORE_ROWS),
+      this.engine.run(SCORE_UNION),
     ]);
     if (myRev !== this.revision) return; // stale — discard
     for (const v of [seated, lobby, guests, social, scoreRows]) {
@@ -162,16 +218,20 @@ export class GameController {
     }
     const nameOf = new Map<string, string>();
     for (const r of guests.rows) nameOf.set(String(r['guest']), String(r['name']));
+    // One note per rule match, straight from the unified statement's rows.
     const sparks = scoreRows.rows.map((r) => {
-      const kind = String(r['kind']);
+      const rule = SCORING_RULES.find((x) => x.id === String(r['rule']));
+      if (!rule) return null;
       const a = String(r['a']);
       const b = String(r['b']);
-      const rule = SCORING_RULES.find((x) => x.id === sparkRuleId(kind));
-      const an = nameOf.get(a) ?? a;
-      const bn = nameOf.get(b) ?? b;
-      const text = rule ? caption(rule, { a: an, b: bn }) : `${an} and ${bn}: ${sparkLabel(kind)}`;
-      return { kind, a, b, caption: text, weight: rule ? rule.weight : 0 };
-    });
+      const cc = String(r['c'] ?? '');
+      const text = caption(rule, {
+        a: nameOf.get(a) ?? a,
+        b: b ? (nameOf.get(b) ?? b) : '',
+        c: cc ? (nameOf.get(cc) ?? cc) : '',
+      });
+      return { kind: rule.id, a, b, caption: text, weight: rule.weight };
+    }).filter((s): s is NonNullable<typeof s> => s !== null);
     this.view.seated = seated.rows.map((r) => ({ guest: String(r['guest']), name: String(r['name']), seat: String(r['seat']) }));
     this.view.lobby = lobby.rows.map((r) => ({
       guest: String(r['guest']), name: String(r['name']), side: String(r['side']),
@@ -182,7 +242,7 @@ export class GameController {
       traits: (r['traits'] as string[]) ?? [], bio: String(r['bio'] ?? ''),
     }));
     this.view.social = social.rows.map((r) => ({ a: String(r['a']), b: String(r['b']), kind: String(r['kind']) }));
-    this.view.score = scoreFromRows(scoreRows.rows);
+    this.view.score = scoreFromRuleRows(scoreRows.rows);
     this.view.sparks = sparks;
     this.view.error = null;
     this.view.busy = false;
@@ -270,7 +330,7 @@ export class GameController {
         // commits on its own; a failure leaves earlier waves but we surface it.
         for (const [label, statement] of [
           ['clear', CLEAR_CASCADE],
-          ['wave 0', WAVE0], ['wave 1', WAVE1], ['wave 2', WAVE2],
+          ['wave 0', WAVE0], ['wave 1', WAVE1], ['wave 2', WAVE2], ['wave 3', WAVE3],
           ['seq', NORMALIZE_SEQ],
         ] as const) {
           const res = await this.engine.run(statement);
@@ -299,13 +359,18 @@ export class GameController {
       text: String(r['text'] ?? ''), tbl: String(r['tbl'] ?? ''),
       a: String(r['a'] ?? ''), b: String(r['b'] ?? ''),
       involved: ((r['involved'] as (string | null)[]) ?? []).filter((x): x is string => x != null),
+      dampened: r['dampened'] === true,
+      heated: r['heated'] === true,
     }));
     const dramaTotal = timeline.reduce((s, i) => s + i.severity, 0);
+    this.finished = true;
+    this.view.dramaSoFar = 0;
     this.view.reception = {
       phase: timeline.length ? 'reception' : 'results',
       timeline, cursor: timeline.length ? 0 : timeline.length,
       playing: false, active: timeline[0] ?? null, why: null, dramaTotal,
     };
+    this.view.goal = this.computeGoal();
     this.view.busy = false;
     this.emit();
   }
@@ -317,6 +382,9 @@ export class GameController {
     r.cursor = clamped;
     r.active = clamped < r.timeline.length ? r.timeline[clamped]! : null;
     r.why = null;
+    // The meter counts the incident on screen, so the number moves as each beat lands.
+    this.view.dramaSoFar = r.timeline.slice(0, clamped + (clamped < r.timeline.length ? 1 : 0)).reduce((s, i) => s + i.severity, 0);
+    this.view.goal = this.computeGoal();
     r.phase = clamped >= r.timeline.length ? 'results' : 'reception';
     if (r.phase === 'results') r.playing = false;
     this.emit();
@@ -396,7 +464,10 @@ export class GameController {
     return this.enqueue(async () => {
       const myRev = ++this.revision;
       this.cancelPlayback();
+      this.finished = false;
       this.view.reception = emptyReception();
+      this.view.dramaSoFar = 0;
+      this.view.goal = this.computeGoal();
       this.view.busy = true;
       this.emit();
       try {
@@ -418,25 +489,4 @@ export class GameController {
   getUI(): EphemeralState { return this.ui; }
 
   private emit(): void { this.listener(this.view, this.ui); }
-}
-
-function sparkRuleId(kind: string): string {
-  switch (kind) {
-    case 'FEUDS_WITH': return 'feud-adjacent';
-    case 'EX_OF': return 'ex-adjacent';
-    case 'FRIENDS_WITH': return 'good-company';
-    case 'OWES': return 'cornered';
-    case 'PARTNER_OF': return 'good-company';
-    default: return '';
-  }
-}
-
-/** Human-readable label for social edges that aren't scored by adjacency rules. */
-function sparkLabel(kind: string): string {
-  switch (kind) {
-    case 'CRUSH_ON': return 'a hopeless crush';
-    case 'FAMILY_OF': return 'family';
-    case 'OWES': return 'an unpaid debt';
-    default: return kind.toLowerCase().replace(/_/g, ' ');
-  }
 }

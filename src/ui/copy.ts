@@ -64,6 +64,7 @@ export const WAVE_LABELS: Record<number, string> = {
   0: 'The First Icy Toast',
   1: 'The Tables Take Sides',
   2: 'By Dessert, Everyone Knows',
+  3: 'The Grapevine Works Overtime',
 };
 
 // --- Panel / heading labels ------------------------------------------------
@@ -75,6 +76,12 @@ export const LABELS = {
   traitLegend: 'Guest personalities',
   chooseWedding: 'Choose a wedding',
   behindChart: 'Behind the chart · Cypher & timings',
+  dramaMeter: 'Drama',
+  goal: 'Goal',
+  stars: 'Stars',
+  ribbonsAll: 'All ribbons',
+  ribbonsSelected: 'Selected only',
+  scoreTotal: 'Total',
   behindChartIntro: 'The Cypher queries Relate runs for this seating chart.',
   paperTrail: 'The paper trail',
   receptionBrief: 'Reception brief',

@@ -97,26 +97,34 @@ export const SPATIAL_RELS = {
 
 /**
  * Build the canonical spatial layout for round tables: each table has `seatsPer`
- * seats, arranged in a ring (seat i NEXT_TO seat i+1, wrapping), and every
- * table is NEAR every other table (small weddings; keeps the cascade legible).
+ * seats, arranged in a ring (seat i NEXT_TO seat i+1, wrapping). Two tables are
+ * NEAR when their centres are within 1.2 x `spacing` — real proximity, not a
+ * clique — so wave-2 spillover crosses the room to a neighbouring table and
+ * the sightlines drawn on the board are the spatial graph itself.
  * Ids are deterministic: table `t1`.., seats `s1`.. allocated in table order.
+ * `spacing` is sized for the board art (RING + token half-width + a gap).
  */
 export function roundTableLayout(
   tableCount: number,
   seatsPer: number,
-  spacing = 220,
+  spacing = 340,
 ): { tables: Table[]; seats: Seat[]; spatial: Spatial } {
   const tables: Table[] = [];
   const seats: Seat[] = [];
   const spatial: Spatial = { seatAt: [], nextTo: [], near: [] };
+  // 2 columns up to 4 tables, 3 columns beyond; the last row is centred.
+  const cols = tableCount <= 4 ? 2 : 3;
+  const rows = Math.ceil(tableCount / cols);
   let seatNo = 0;
   for (let t = 0; t < tableCount; t++) {
     const tableId = `t${t + 1}`;
+    const row = Math.floor(t / cols);
+    const inRow = row === rows - 1 ? tableCount - row * cols : cols;
     tables.push({
       id: tableId,
       name: `Table ${t + 1}`,
-      x: (t % 2) * spacing + 120,
-      y: Math.floor(t / 2) * spacing + 120,
+      x: ((t % cols) + (cols - inRow) / 2) * spacing + 120,
+      y: row * spacing + 120,
     });
     const firstSeatNo = seatNo;
     for (let s = 0; s < seatsPer; s++) {
@@ -134,7 +142,11 @@ export function roundTableLayout(
   }
   for (let a = 0; a < tableCount; a++) {
     for (let b = a + 1; b < tableCount; b++) {
-      spatial.near.push({ a: `t${a + 1}`, b: `t${b + 1}` });
+      const ta = tables[a]!;
+      const tb = tables[b]!;
+      if (Math.hypot(ta.x - tb.x, ta.y - tb.y) <= spacing * 1.2) {
+        spatial.near.push({ a: ta.id, b: tb.id });
+      }
     }
   }
   return { tables, seats, spatial };

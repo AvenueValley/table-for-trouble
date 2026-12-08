@@ -10,12 +10,14 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { Envelope } from '../src/schema.js';
 import { seedStatements, VERIFY_SEED, MOVE_GUEST } from '../src/db/seed.js';
-import { SCORING_RULES, WHY_CHAIN, scoreFromRows } from '../src/rules.js';
+import { SCORING_RULES, WHY_CHAIN, scoreFromRuleRows, unifiedScoreStatement } from '../src/rules.js';
 import { levelById } from '../src/levels.js';
+import { roundTableLayout } from '../src/schema.js';
+import { goalFor, starsFor } from '../src/ui/goals.js';
 import { generateWedding } from '../src/gen.js';
-import { SCORE_ROWS, SEATED_GUESTS, LOBBY_GUESTS, SOCIAL_EDGES, MOVE_OR_SWAP, UNSEAT } from '../src/ui/queries.js';
+import { SCORE_UNION, SEATED_GUESTS, LOBBY_GUESTS, SOCIAL_EDGES, MOVE_OR_SWAP, UNSEAT } from '../src/ui/queries.js';
 import {
-  WAVE0, WAVE1, WAVE2, NORMALIZE_SEQ, CLEAR_CASCADE, TIMELINE,
+  WAVE0, WAVE1, WAVE2, WAVE3, NORMALIZE_SEQ, CLEAR_CASCADE, TIMELINE,
   WHY_CHAIN as CASCADE_WHY_CHAIN, incidentCaption, type Incident,
 } from '../src/ui/cascade.js';
 
@@ -173,11 +175,17 @@ MATCH (g:Guest {id:'g1'}) CREATE (i0)-[:INVOLVES]->(g)`);
   const social = run(SOCIAL_EDGES);
   ok('UI SOCIAL_EDGES returns typed edges', social.error === null && social.rows.length > 0 &&
     social.rows.every((r) => typeof r['kind'] === 'string'), social.error ?? '');
-  const scoreRows = run(SCORE_ROWS);
-  ok('UI SCORE_ROWS has no error', scoreRows.error === null, scoreRows.error ?? '');
-  const breakdown = scoreFromRows(scoreRows.rows);
-  ok('scoreFromRows is deterministic', JSON.stringify(breakdown) === JSON.stringify(scoreFromRows(scoreRows.rows)));
-  ok('scoreFromRows total is a finite number', Number.isFinite(breakdown.total), String(breakdown.total));
+  const scoreRows = run(SCORE_UNION);
+  ok('UI SCORE_UNION has no error', scoreRows.error === null, scoreRows.error ?? '');
+  ok('UI SCORE_UNION evaluates every rule (one statement)', scoreRows.rows.length > 0 &&
+    scoreRows.rows.every((r) => typeof r['rule'] === 'string'), JSON.stringify(scoreRows.rows.slice(0, 2)));
+  ok('UI SCORE_UNION sees non-adjacency rules', scoreRows.rows.some((r) => r['rule'] === 'stranded' || r['rule'] === 'split-couple'),
+    JSON.stringify(scoreRows.rows.map((r) => r['rule'])));
+  ok('unified statement is derived from SCORING_RULES', SCORE_UNION === unifiedScoreStatement() &&
+    SCORING_RULES.every((r) => SCORE_UNION.includes(`'${r.id}' AS rule`)));
+  const breakdown = scoreFromRuleRows(scoreRows.rows);
+  ok('scoreFromRuleRows is deterministic', JSON.stringify(breakdown) === JSON.stringify(scoreFromRuleRows(scoreRows.rows)));
+  ok('scoreFromRuleRows total is a finite number', Number.isFinite(breakdown.total), String(breakdown.total));
 
   const invariants = () => {
     const dupSeat = run(`MATCH (g:Guest)-[:SITS_IN]->(s:Seat) WITH s.id AS seat, count(*) AS n WHERE n > 1 RETURN seat`);
@@ -227,7 +235,7 @@ MATCH (g:Guest {id:'g1'}) CREATE (i0)-[:INVOLVES]->(g)`);
   seed(db, levelById('tutorial'));
 
   const runWaves = () => {
-    const steps = [CLEAR_CASCADE, WAVE0, WAVE1, WAVE2, NORMALIZE_SEQ];
+    const steps = [CLEAR_CASCADE, WAVE0, WAVE1, WAVE2, WAVE3, NORMALIZE_SEQ];
     return steps.map((s) => run(s));
   };
   const errs = runWaves().map((e) => e.error).filter((x): x is string => x != null);
@@ -241,6 +249,8 @@ MATCH (g:Guest {id:'g1'}) CREATE (i0)-[:INVOLVES]->(g)`);
     text: String(r['text'] ?? ''), tbl: String(r['tbl'] ?? ''),
     a: String(r['a'] ?? ''), b: String(r['b'] ?? ''),
     involved: ((r['involved'] as (string | null)[]) ?? []).filter((x): x is string => x != null),
+    dampened: r['dampened'] === true,
+    heated: r['heated'] === true,
   }));
   ok('timeline has all 3 waves', [0, 1, 2].every((w) => incidents.some((i) => i.wave === w)),
     JSON.stringify(incidents.map((i) => i.wave)));
@@ -291,6 +301,76 @@ MATCH (g:Guest {id:'g1'}) CREATE (i0)-[:INVOLVES]->(g)`);
   const dupes = run(`MATCH (g:Guest) WITH g.id AS id, count(*) AS n WHERE n > 1 RETURN id`);
   ok('cascade created no duplicate guests', dupes.rows.length === 0, JSON.stringify(dupes.rows));
   db.free();
+}
+
+// --- 10. Traits change the cascade (Bet 4) ----------------------------------
+{
+  const { db, run } = freshDb();
+  seed(db, levelById('tutorial'));
+  const waves = () => [CLEAR_CASCADE, WAVE0, WAVE1, WAVE2, WAVE3, NORMALIZE_SEQ].map((s) => run(s));
+  const sev = (id: string) => Number(run(`MATCH (i:Incident {id: $id}) RETURN i.severity AS s`, { id }).rows[0]?.['s'] ?? -1);
+
+  // With the Dove away from Table 1: Ada (The Tempest) feuds with Cleo, side by
+  // side -> 2 + 1 = 3. (Bea starts next to Ada, so the planted seating is
+  // already dampened; move her to Table 2 to isolate the Tempest.)
+  run(MOVE_OR_SWAP, { guest: 'g2', seat: 's6' });
+  waves();
+  ok('Tempest adds 1 to an incident they are party to', sev('i0_g1_g3_FEUDS_WITH') === 3, String(sev('i0_g1_g3_FEUDS_WITH')));
+
+  // Bring Bea (The Dove) back next to Ada (s4 is NEXT_TO s1). She is not a party
+  // to the feud, so she takes 1 off it; the Tempest is still a party, so it
+  // stays heated.
+  run(MOVE_OR_SWAP, { guest: 'g2', seat: 's4' });
+  waves();
+  ok('Dove next to a party takes 1 off', sev('i0_g1_g3_FEUDS_WITH') === 2, String(sev('i0_g1_g3_FEUDS_WITH')));
+  const ev = run(`MATCH (i:Incident {id: 'i0_g1_g3_FEUDS_WITH'}) RETURN i.dampened AS d, i.heated AS h`);
+  ok('trait evidence is stored on the incident', ev.rows[0]?.['d'] === true && ev.rows[0]?.['h'] === true, JSON.stringify(ev.rows));
+
+  // Wave 3 only fires when a gossip sits at the source table AND a table two hops
+  // away (not NEAR) holds a friend/family of a party. The tutorial has 2 tables,
+  // so it must produce nothing — but the statement must still run cleanly.
+  const w3 = run(WAVE3);
+  ok('wave 3 (grapevine) runs cleanly with no two-hop table', w3.error === null && w3.rows[0]?.['created'] === 0,
+    w3.error ?? JSON.stringify(w3.rows));
+  db.free();
+}
+
+// --- 11. Spatial NEAR is real proximity, not a clique (Bet 3) --------------
+{
+  const four = roundTableLayout(4, 4);
+  ok('4 tables: NEAR is a ring, not a clique', four.spatial.near.length === 4,
+    JSON.stringify(four.spatial.near.map((n) => n.a + n.b)));
+  const eight = roundTableLayout(8, 5);
+  const pair = (a: string, b: string) => eight.spatial.near.some((n) => (n.a === a && n.b === b) || (n.a === b && n.b === a));
+  ok('8 tables: a diagonal pair is not NEAR', !pair('t1', 't6'), JSON.stringify(eight.spatial.near.map((n) => n.a + n.b)));
+  ok('8 tables: a two-hop table exists (the Grapevine has somewhere to go)',
+    eight.spatial.near.some((n) => eight.spatial.near.some((m) =>
+      m.a === n.b && !eight.spatial.near.some((k) => (k.a === n.a && k.b === m.b) || (k.a === m.b && k.b === n.a)))));
+}
+
+// --- 12. Goals and stars (Bet 4) -------------------------------------------
+{
+  const tut = levelById('tutorial');
+  ok('calm goal is a drama number', goalFor(tut, 'calm') > 0 && Number.isInteger(goalFor(tut, 'calm')));
+  ok('burn goal exceeds the calm goal on the tutorial', goalFor(tut, 'burn') > goalFor(tut, 'calm'));
+  ok('calm stars: 3 for a spotless room, 2 for meeting the goal',
+    starsFor(tut, 'calm', 0) === 3 && starsFor(tut, 'calm', goalFor(tut, 'calm')) === 2);
+  ok('calm stars: 0 for a disaster', starsFor(tut, 'calm', 99) === 0);
+  ok('burn stars: 3 for a headline night', starsFor(tut, 'burn', goalFor(tut, 'burn') * 2) === 3);
+  ok('burn stars: 0 for a quiet night', starsFor(tut, 'burn', 0) === 0);
+}
+
+// --- 13. The generator never repeats a first name on the board -------------
+{
+  for (const opts of [
+    { seed: 42, guestCount: 16, tableCount: 4, seatsPerTable: 4 },
+    { seed: 7, guestCount: 40, tableCount: 8, seatsPerTable: 5, edgeDensity: 1.6 },
+  ]) {
+    const w = generateWedding(opts);
+    const firsts = w.guests.map((g) => g.name.split(' ')[0]);
+    ok(`${opts.guestCount} guests: every first name is unique`, new Set(firsts).size === firsts.length,
+      firsts.join(' '));
+  }
 }
 
 console.log(results.join('\n'));

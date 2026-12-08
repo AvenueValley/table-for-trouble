@@ -38,6 +38,15 @@ export interface GenOptions {
   edgeDensity?: number;
 }
 
+/** Fisher–Yates shuffle driven by the level's seeded PRNG (deterministic). */
+function shuffle<T>(xs: T[], r: () => number): T[] {
+  for (let i = xs.length - 1; i > 0; i--) {
+    const j = Math.floor(r() * (i + 1));
+    [xs[i], xs[j]] = [xs[j]!, xs[i]!];
+  }
+  return xs;
+}
+
 /** Generate a wedding. Seats always equal guestCount (every guest sits). */
 export function generateWedding(opts: GenOptions): Wedding {
   const r = rng(opts.seed);
@@ -49,9 +58,12 @@ export function generateWedding(opts: GenOptions): Wedding {
 
   const guests: Guest[] = [];
   const usedNames = new Set<string>();
+  // First names are dealt from a shuffled pool so no two plates show the same
+  // first name (the board shows first names; a repeat reads as the same guest).
+  const firstPool = shuffle([...FIRST], r);
   for (let i = 0; i < guestCount; i++) {
-    let name = `${pick(FIRST)} ${pick(LAST)}`;
-    while (usedNames.has(name)) name = `${pick(FIRST)} ${pick(LAST)}`;
+    let name = `${firstPool[i % firstPool.length]} ${pick(LAST)}`;
+    while (usedNames.has(name)) name = `${firstPool[i % firstPool.length]} ${pick(LAST)}`;
     usedNames.add(name);
     const traits: Trait[] = [];
     if (chance(0.25)) traits.push(pick(TRAITS));

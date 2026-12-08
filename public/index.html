@@ -40,7 +40,16 @@
         <section class="panel room-panel" aria-label="The seating chart">
           <div class="room-head">
             <h2 id="room-title">The seating chart</h2>
-            <div id="total-score" class="score-badge">—</div>
+            <div class="hud" role="group" aria-label="Reception status">
+              <div id="total-score" class="score-badge">—</div>
+              <div id="drama-meter" class="meter" role="img" aria-label="Reception drama against the goal">
+                <span class="meter-label" id="meter-label">Drama</span>
+                <span class="meter-track"><span id="meter-fill" class="meter-fill"></span><span id="meter-goal" class="meter-goal"></span></span>
+                <span id="meter-num" class="meter-num">0</span>
+              </div>
+              <span id="hud-stars" class="stars" role="img" aria-label="No stars yet"></span>
+              <button id="mode-toggle" class="mode-toggle" type="button" aria-pressed="false">Let It Burn</button>
+            </div>
           </div>
           <div id="board" class="board"></div>
           <div id="selection-hint" class="selection-hint"></div>
@@ -52,6 +61,7 @@
           <div class="legend" id="ribbon-legend">
             <h3>Read the ribbons</h3>
             <div id="ribbon-legend-rows"></div>
+            <button id="ribbon-toggle" class="btn small ribbon-toggle" type="button" aria-pressed="false">Selected only</button>
           </div>
         </section>
       </div>

@@ -1,17 +1,12 @@
 // All Cypher the UI runs, in one place. Every read returns rows keyed by column
 // name; every write is ONE atomic statement (DESIGN.md §3: no tx API).
+import { unifiedScoreStatement } from '../rules.js';
+
 // These are the graph-side of the seating UI — the browser never keeps a
 // parallel copy of guests/seating; it renders from these query results.
 
-/** The signed score breakdown: one row per rule match, with its caption data. */
-export const SCORE_ROWS = `
-MATCH (a:Guest)-[:SITS_IN]->(sa:Seat)-[:AT]->(t:Table)
-MATCH (b:Guest)-[:SITS_IN]->(sb:Seat)-[:AT]->(t)
-MATCH (sa)-[:NEXT_TO]-(sb)
-WHERE a.id < b.id
-MATCH (a)-[r]-(b)
-RETURN a.id AS a, b.id AS b, type(r) AS kind, t.id AS tbl
-ORDER BY a, b, kind`;
+/** The signed score breakdown: EVERY rule, in one statement (rules.ts). */
+export const SCORE_UNION = unifiedScoreStatement();
 
 /** Guests currently in a seat (with the seat id) — for rendering tokens. */
 export const SEATED_GUESTS = `

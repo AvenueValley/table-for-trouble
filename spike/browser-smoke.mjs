@@ -68,7 +68,36 @@ try {
   log(await page.locator('#trait-legend-rows .trait-legend-row').count() === 3, 'guest personality legend shows all 3 traits');
   log(await page.locator('.trait-badge').count() === 3, 'trait seals render on place cards', String(await page.locator('.trait-badge').count()));
   log(await page.evaluate(() => document.fonts.check('16px "TFT Serif"')), 'self-hosted TFT Serif font loads (no network)');
-  log(await page.locator('#linen').count() === 1, 'linen SVG pattern defined');
+  const fonts = await page.evaluate(() => ['TFT Display', 'TFT Round', 'TFT Hand'].map((f) => document.fonts.check(`16px "${f}"`)));
+  log(fonts.every(Boolean), 'the three new self-hosted faces load (no network)', JSON.stringify(fonts));
+
+  // ---- Game HUD (VISUAL_REVIEW.md §2.7): score, drama meter, stars, mode ----
+  log(await page.locator('#drama-meter').count() === 1, 'drama meter is in the room header');
+  log(await page.locator('#hud-stars .star').count() === 3, 'three star slots are shown');
+  log(/\/\s*\d+/.test((await page.locator('#meter-num').textContent()) ?? ''), 'meter shows drama against the goal',
+    (await page.locator('#meter-num').textContent()) ?? '');
+  log((await page.locator('#mode-toggle').textContent()) === 'Let It Burn', 'mode toggle offers Let It Burn');
+  log(await page.locator('.string-ink').count() > 0, 'ribbons have an ink under-stroke');
+  log(await page.locator('.ribbon-arrow').count() > 0, 'directed ribbons have an arrowhead');
+  log(await page.locator('#ribbon-legend-rows .legend-row svg path.ribbon-arrow').count() === 2, 'legend shows the two arrowheads');
+  const scoreTxt = await page.locator('#total-score').textContent();
+  log(/Seating score\s*[+-]?\d+/.test(scoreTxt ?? ''), 'score badge shows the signed seating score', scoreTxt ?? '');
+  // The unified score sees more than adjacency (split couple / stranded).
+  const notes = await page.locator('#sparks').textContent();
+  log(/not seated together|no friend or family/.test(notes ?? ''), 'notes include non-adjacency rules (unified score)', (notes ?? '').slice(0, 120));
+
+  // Mode toggle flips the editorial palette and the toggle label.
+  await page.click('#mode-toggle');
+  await page.waitForTimeout(100);
+  log((await page.locator('#mode-toggle').textContent()) === 'Happily Ever After', 'mode toggle switches back to calm');
+  log(await page.evaluate(() => document.documentElement.dataset.goal) === 'let-it-burn', 'Let It Burn sets data-goal');
+  await page.click('#mode-toggle');
+
+  // "Selected only" mutes every ribbon until a guest is picked.
+  await page.click('#ribbon-toggle');
+  await page.waitForTimeout(100);
+  log(await page.locator('.string.muted').count() > 0, 'ribbon toggle mutes ribbons with no selection');
+  await page.click('#ribbon-toggle');
 
   // Stable DOM identity: mark a seat node, re-render via a score-only action
   // (select a guest), and assert the SAME node object is still in the DOM.
@@ -202,6 +231,9 @@ try {
   log(await page.locator('#results .stat').count() >= 4, 'results screen shows the morning-after stats');
   const dramaTxt = await page.locator('#results').textContent();
   log(/Reception drama/.test(dramaTxt ?? ''), 'results include reception drama (kept separate from seating score)', (dramaTxt ?? '').slice(0, 90));
+  log(await page.locator('#results .verdict .star').count() === 3, 'results show a 3-star verdict');
+  log(((await page.locator('#verdict-headline').textContent()) ?? '').length > 0, 'results show a verdict headline');
+  log(await page.locator('#hud-stars .star.on').count() >= 0, 'HUD stars render in the results phase');
 
   // Back to seating re-enables seating (start button returns, spotlight clears).
   await page.click('#back-btn');

@@ -1,30 +1,35 @@
-// Renderer: "The Ribbon Chart" (VISUAL_IDENTITY.md). Builds the room's SVG
+// Renderer: "The Toy Reception" (VISUAL_REVIEW.md). Builds the room's SVG
 // nodes ONCE per level, then PATCHES only the attributes/classes that change —
 // preserving DOM node identity across re-renders (LOG.md D13, Sol + Kimi).
 // Never innerHTML the board: it destroys pointer capture, animation targets,
 // and is an injection hazard.
 //
-// Art: linen tables with a dashed hem + sprig, charger-plate seats, folded
-// place-card guest tokens with wax seals and trait-badge seals, and embroidered
-// relationship ribbons with redundant dash/width/marker encoding. All decor is
-// created once (in defs or as child nodes, pointer-events:none) and patched.
+// Art: tablecloth tables with a scalloped hem, flower centre and number
+// roundel; plate seats; name-tag guest tokens with a monogram seal and trait
+// badge; satin relationship ribbons (ink under-stroke + coloured band) with
+// redundant dash/width/marker encoding. All decor is created once (in defs or
+// as child nodes, pointer-events:none) and patched.
 
 import type { ViewSnapshot, EphemeralState } from './controller.js';
 import type { Wedding } from '../schema.js';
 import type { Incident } from './cascade.js';
 import { traitName } from './copy.js';
 
-const SEAT_R = 20;
-const TABLE_R = 66;
-const RING = 96;
-const CARD_W = 44;
-const CARD_H = 24;
+export const SEAT_R = 24;
+export const TABLE_R = 78;
+export const RING = 116;
+export const CARD_W = 70;
+export const CARD_H = 30;
+/** Padding around the table centres in the viewBox, in SVG units. */
+const BOARD_PAD = 168;
 
 export interface RoomNodes {
   svg: SVGSVGElement;
   seatEls: Map<string, SVGGElement>;
   strings: Map<string, SVGLineElement>;
+  inks: Map<string, SVGLineElement>;
   halos: Map<string, SVGLineElement>;
+  arrows: Map<string, SVGPathElement>;
   guestTokens: Map<string, SVGGElement>;
   selectedGuest: string | null;
 }
@@ -33,25 +38,30 @@ export interface RoomNodes {
 export function buildRoom(root: HTMLElement, view: ViewSnapshot): RoomNodes {
   root.textContent = '';
   const { tables, seats, near } = view.room;
+  // The first render of a level happens before seeding completes, with an
+  // empty room; an empty list must not produce an infinite viewBox.
   const xs = tables.map((t) => t.x);
   const ys = tables.map((t) => t.y);
-  const minX = Math.min(...xs, 0) - 170;
-  const minY = Math.min(...ys, 0) - 170;
-  const maxX = Math.max(...xs, 0) + 170;
-  const maxY = Math.max(...ys, 0) + 170;
+  const minX = (xs.length ? Math.min(...xs) : 0) - BOARD_PAD;
+  const minY = (ys.length ? Math.min(...ys) : 0) - BOARD_PAD;
+  const maxX = (xs.length ? Math.max(...xs) : 0) + BOARD_PAD;
+  const maxY = (ys.length ? Math.max(...ys) : 0) + BOARD_PAD;
   const vb = `${minX} ${minY} ${maxX - minX} ${maxY - minY}`;
 
   const svg = el('svg', { viewBox: vb, class: 'room', xmlns: 'http://www.w3.org/2000/svg' });
   svg.appendChild(buildDefs());
 
-  // Layer order (bottom to top): near links, tables, ribbon halos, ribbons,
-  // ribbon pins, seats, guest tokens.
+  // Layer order (bottom to top): near links, tables, ribbon halos, ribbon ink,
+  // ribbons, arrows, seats, guest tokens, floating chips.
   const nearLayer = el('g', { class: 'near-layer' });
   const tableLayer = el('g', { class: 'table-layer' });
   const haloLayer = el('g', { class: 'halo-layer' });
+  const inkLayer = el('g', { class: 'ink-layer' });
   const stringLayer = el('g', { class: 'string-layer' });
+  const arrowLayer = el('g', { class: 'arrow-layer' });
   const seatLayer = el('g', { class: 'seat-layer' });
   const tokenLayer = el('g', { class: 'token-layer' });
+  const floatLayer = el('g', { class: 'float-layer' });
   const tableMap = new Map(tables.map((t) => [t.id, t]));
 
   for (const n of near) {
@@ -64,20 +74,24 @@ export function buildRoom(root: HTMLElement, view: ViewSnapshot): RoomNodes {
   }
   for (const t of tables) {
     const g = el('g', { class: 'table-group', 'data-table-id': t.id });
-    // Linen cloth (URL pattern fill) + gold rim.
-    g.appendChild(el('circle', { cx: t.x, cy: t.y, r: TABLE_R, class: 'table', fill: 'url(#linen)' }));
-    // Dashed hem, an inset ring.
-    g.appendChild(el('circle', { cx: t.x, cy: t.y, r: TABLE_R - 6, class: 'table-hem' }));
-    // A small three-leaf floral sprig at the center.
-    g.appendChild(sprig(t.x, t.y));
-    const label = el('text', { x: t.x, y: t.y - TABLE_R - 12, 'text-anchor': 'middle', class: 'table-label' });
-    label.textContent = `TABLE ${roman(t.id)}`;
+    // Hard offset shadow (the toy look: no blur).
+    g.appendChild(el('circle', { cx: t.x, cy: t.y + 7, r: TABLE_R, class: 'table-shadow' }));
+    // Tablecloth + scalloped hem.
+    g.appendChild(el('circle', { cx: t.x, cy: t.y, r: TABLE_R, class: 'table' }));
+    g.appendChild(el('circle', { cx: t.x, cy: t.y, r: TABLE_R - 13, class: 'table-hem' }));
+    // A five-petal flower at the centre.
+    g.appendChild(flower(t.x, t.y));
+    // Number roundel (replaces the tiny caption that collided with tokens).
+    const ly = t.y - TABLE_R + 4;
+    g.appendChild(el('circle', { cx: t.x, cy: ly, r: 17, class: 'table-label-bg' }));
+    const label = el('text', { x: t.x, y: ly, class: 'table-label' });
+    label.textContent = tableNumber(t.id);
     g.appendChild(label);
     tableLayer.appendChild(g);
   }
-  svg.append(nearLayer, tableLayer, haloLayer, stringLayer, seatLayer, tokenLayer);
+  svg.append(nearLayer, tableLayer, haloLayer, inkLayer, stringLayer, arrowLayer, seatLayer, tokenLayer, floatLayer);
 
-  // One <g data-seat-id> per seat: charger plate (outer + inner rim) + "+".
+  // One <g data-seat-id> per seat: plate (outer + gold rim) + "+".
   const seatEls = new Map<string, SVGGElement>();
   const counts = new Map<string, number>();
   for (const s of seats) counts.set(s.table, (counts.get(s.table) ?? 0) + 1);
@@ -90,8 +104,8 @@ export function buildRoom(root: HTMLElement, view: ViewSnapshot): RoomNodes {
     const y = t.y + RING * Math.sin(angle);
     const g = el('g', { class: 'seat', 'data-seat-id': s.id, tabindex: '0', role: 'button' });
     g.appendChild(el('circle', { cx: x, cy: y, r: SEAT_R, class: 'seat-circle' }));
-    g.appendChild(el('circle', { cx: x, cy: y, r: SEAT_R * 0.72, class: 'seat-rim' }));
-    const plus = el('text', { x, y: y + 4, 'text-anchor': 'middle', class: 'seat-plus' });
+    g.appendChild(el('circle', { cx: x, cy: y, r: SEAT_R * 0.66, class: 'seat-rim' }));
+    const plus = el('text', { x, y: y + 6, 'text-anchor': 'middle', class: 'seat-plus' });
     plus.textContent = '+';
     g.appendChild(plus);
     const lbl = el('text', { x, y: y + 4, 'text-anchor': 'middle', class: 'seat-label' });
@@ -104,36 +118,26 @@ export function buildRoom(root: HTMLElement, view: ViewSnapshot): RoomNodes {
   root.appendChild(svg);
   return {
     svg, seatEls,
-    strings: new Map(), halos: new Map(),
+    strings: new Map(), inks: new Map(), halos: new Map(), arrows: new Map(),
     guestTokens: new Map(), selectedGuest: null,
   };
 }
 
-/** Shared defs: linen pattern, arrow markers, trait-badge symbols. */
+/** Shared defs: trait-badge symbols. */
 function buildDefs(): SVGDefsElement {
   const defs = el('defs', {});
   defs.innerHTML = `
-    <pattern id="linen" width="6" height="6" patternUnits="userSpaceOnUse">
-      <rect width="6" height="6" fill="#F4E7D2"/>
-      <path d="M0 1H6 M1 0V6" stroke="#9C8968" stroke-opacity=".07" stroke-width=".6"/>
-    </pattern>
-    <marker id="arrow-owes" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto">
-      <path d="M0,0 L7,3.5 L0,7 Z" fill="none" stroke="#806019" stroke-width="1"/>
-    </marker>
-    <marker id="arrow-crush" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto">
-      <path d="M0,0 L7,3.5 L0,7 Z" fill="#92527B"/>
-    </marker>
     <symbol id="seal-dove" viewBox="0 0 12 12">
-      <path d="M2 7 Q4 4 6 6 Q7 4 10 5 Q9 8 6 9 Q4 9 2 7 Z" fill="#52745E"/>
-      <path d="M6 6 Q7.5 3 9.5 3" stroke="#385848" stroke-width=".8" fill="none"/>
+      <path d="M1.6 7 Q3.6 3.6 6 5.8 Q7 3.6 10.4 4.6 Q9.4 8.2 6 9.2 Q3.6 9.2 1.6 7 Z" fill="#1F8A5B"/>
+      <path d="M6 5.8 Q7.4 2.6 9.8 2.6" stroke="#145C3C" stroke-width="1" fill="none" stroke-linecap="round"/>
     </symbol>
     <symbol id="seal-grapevine" viewBox="0 0 12 12">
-      <path d="M2 3 h8 v5 h-5 l-2 2 v-2 h-1 Z" fill="#92566F"/>
-      <circle cx="4.2" cy="5.5" r=".7" fill="#fff"/><circle cx="6" cy="5.5" r=".7" fill="#fff"/><circle cx="7.8" cy="5.5" r=".7" fill="#fff"/>
+      <path d="M1.6 2.6 h8.8 v5.4 h-5.2 l-2.4 2.2 v-2.2 h-1.2 Z" fill="#D43D6B"/>
+      <circle cx="4" cy="5.3" r=".85" fill="#fff"/><circle cx="6" cy="5.3" r=".85" fill="#fff"/><circle cx="8" cy="5.3" r=".85" fill="#fff"/>
     </symbol>
     <symbol id="seal-tempest" viewBox="0 0 12 12">
-      <path d="M2 6 a2 2 0 0 1 2-2 a2.4 2.4 0 0 1 4.4 .6 A1.8 1.8 0 0 1 9 8 H4 Z" fill="#A55337"/>
-      <path d="M4 9.5 h4 M5 11 h3" stroke="#8B482C" stroke-width=".8"/>
+      <path d="M1.8 6.4 a2.1 2.1 0 0 1 2.1-2.1 a2.5 2.5 0 0 1 4.6 .6 A1.9 1.9 0 0 1 9.2 8.4 H4 Z" fill="#4AA8DD"/>
+      <path d="M3.6 10 h4.4 M5 11.4 h3" stroke="#2F7FB8" stroke-width="1" stroke-linecap="round"/>
     </symbol>`;
   return defs;
 }
@@ -142,18 +146,20 @@ function buildDefs(): SVGDefsElement {
 export function patchRoom(nodes: RoomNodes, view: ViewSnapshot, ui: EphemeralState): void {
   const { seated, guests, social, room } = view;
   const stringLayer = nodes.svg.querySelector('.string-layer')!;
+  const inkLayer = nodes.svg.querySelector('.ink-layer')!;
   const haloLayer = nodes.svg.querySelector('.halo-layer')!;
+  const arrowLayer = nodes.svg.querySelector('.arrow-layer')!;
   const tokenLayer = nodes.svg.querySelector('.token-layer')!;
   const seatById = seatPositions(room);
 
-  // --- Guest tokens: place cards (stable identity, reparent only on change) ---
+  // --- Guest tokens: name-tag plates (stable identity, reparent only on change) ---
   const seatedByGuest = new Map(seated.map((s) => [s.guest, s]));
   const seen = new Set<string>();
   for (const g of guests) {
     seen.add(g.guest);
     let token = nodes.guestTokens.get(g.guest);
     if (!token) {
-      token = buildToken(g.guest, g.name, g.traits);
+      token = buildToken(g.guest, g.name, g.traits, g.side);
       nodes.guestTokens.set(g.guest, token);
     }
     const s = seatedByGuest.get(g.guest);
@@ -187,36 +193,61 @@ export function patchRoom(nodes: RoomNodes, view: ViewSnapshot, ui: EphemeralSta
     const pb = seatById.get(sb);
     if (!pa || !pb) continue;
     let line = nodes.strings.get(key);
+    let ink = nodes.inks.get(key);
     let halo = nodes.halos.get(key);
     if (!line) {
       halo = el('line', { class: 'string-halo', 'data-string-key': key });
       haloLayer.appendChild(halo);
       nodes.halos.set(key, halo);
+      ink = el('line', { class: 'string-ink' });
+      inkLayer.appendChild(ink);
+      nodes.inks.set(key, ink);
       line = el('line', { class: 'string', 'data-string-key': key });
       stringLayer.appendChild(line);
       nodes.strings.set(key, line);
     }
     const coords = { x1: pa.x, y1: pa.y, x2: pb.x, y2: pb.y };
-    for (const node of [line, halo!]) {
+    for (const node of [line, ink!, halo!]) {
       node.setAttribute('x1', String(coords.x1));
       node.setAttribute('y1', String(coords.y1));
       node.setAttribute('x2', String(coords.x2));
       node.setAttribute('y2', String(coords.y2));
     }
-    const cls = `string string-${e.kind.toLowerCase()}`;
-    line.setAttribute('class', cls);
-    halo!.setAttribute('class', `string-halo ${haloClassFor(e.kind)}`);
-    if (e.kind === 'OWES') line.setAttribute('marker-end', 'url(#arrow-owes)');
-    else if (e.kind === 'CRUSH_ON') line.setAttribute('marker-end', 'url(#arrow-crush)');
-    else line.removeAttribute('marker-end');
+    const lower = e.kind.toLowerCase();
+    line.setAttribute('class', `string string-${lower}`);
+    ink!.setAttribute('class', `string-ink ink-${lower}`);
     const involved = ui.selectedGuest === e.a || ui.selectedGuest === e.b;
-    line.classList.toggle('dimmed', ui.selectedGuest !== null && !involved);
-    line.classList.toggle('highlight', involved);
+    const dim = ui.selectedGuest !== null && !involved;
+    const mute = ui.ribbons === 'selected' && ui.selectedGuest === null;
+    for (const node of [line, ink!]) {
+      node.classList.toggle('dimmed', dim);
+      node.classList.toggle('muted', mute);
+      node.classList.toggle('highlight', involved);
+    }
+
+    // Directed ribbons carry a big arrowhead toward the target.
+    let arrow = nodes.arrows.get(key);
+    if (e.kind === 'OWES' || e.kind === 'CRUSH_ON') {
+      if (!arrow) {
+        arrow = el('path', { class: 'ribbon-arrow' });
+        arrowLayer.appendChild(arrow);
+        nodes.arrows.set(key, arrow);
+      }
+      arrow.setAttribute('class', `ribbon-arrow ${e.kind === 'OWES' ? 'open owes' : 'solid'}`);
+      arrow.setAttribute('d', arrowPath(pa, pb, SEAT_R + 9));
+      arrow.classList.toggle('dimmed', dim);
+      arrow.classList.toggle('muted', mute);
+    } else if (arrow) {
+      arrow.remove();
+      nodes.arrows.delete(key);
+    }
   }
   for (const [key, line] of nodes.strings) {
     if (!wantStrings.has(key)) {
       line.remove(); nodes.strings.delete(key);
+      nodes.inks.get(key)?.remove(); nodes.inks.delete(key);
       nodes.halos.get(key)?.remove(); nodes.halos.delete(key);
+      nodes.arrows.get(key)?.remove(); nodes.arrows.delete(key);
     }
   }
 
@@ -230,34 +261,43 @@ export function patchRoom(nodes: RoomNodes, view: ViewSnapshot, ui: EphemeralSta
   nodes.selectedGuest = ui.selectedGuest;
 }
 
-/** Build one folded place-card token with wax seal + trait badge. Nested
+/** Build one name-tag token with monogram seal + trait badge. Nested
  * .token-art carries the visual transform (selected-lift), while the outer
  * <g> keeps the positional transform + hit area — Kimi's important catch. */
-function buildToken(id: string, name: string, traits: string[]): SVGGElement {
+function buildToken(id: string, name: string, traits: string[], side: string): SVGGElement {
   const g = el('g', { class: 'guest-token', 'data-guest-id': id, tabindex: '0', role: 'button' });
   // Explicit transparent hit area so the token reliably wins over the seat
   // circle beneath it (the outer <g> itself has no fill geometry).
   g.appendChild(el('rect', {
-    class: 'token-hit', x: -CARD_W / 2, y: -CARD_H / 2 - 10,
-    width: CARD_W, height: CARD_H + 12, rx: 3,
+    class: 'token-hit', x: -CARD_W / 2 - 4, y: -CARD_H / 2 - 12,
+    width: CARD_W + 8, height: CARD_H + 18, rx: 6,
   }));
   const art = el('g', { class: 'token-art' });
-  // Folded place card.
-  art.appendChild(el('rect', { class: 'place-card', x: -CARD_W / 2, y: -CARD_H / 2, width: CARD_W, height: CARD_H, rx: 2 }));
-  art.appendChild(el('rect', { class: 'place-card-fold', x: -CARD_W / 2, y: -CARD_H / 2, width: CARD_W, height: 3 }));
-  art.appendChild(el('circle', { class: 'place-card-pin', cx: 0, cy: -CARD_H / 2 + 1.5, r: 1.5 }));
-  // Wax seal (reuses the original circle position, left side).
-  art.appendChild(el('circle', { class: 'token-circle', cx: -CARD_W / 2 + 8, cy: 2, r: 6 }));
-  // Name / monogram.
-  const label = el('text', { class: 'token-label', x: 2, y: 4, 'text-anchor': 'middle' });
-  label.textContent = placeName(name);
+  art.appendChild(el('rect', { class: 'token-shadow', x: -CARD_W / 2, y: -CARD_H / 2 + 4, width: CARD_W, height: CARD_H, rx: 8 }));
+  // Name-tag plate with a coloured tab.
+  art.appendChild(el('rect', { class: 'place-card', x: -CARD_W / 2, y: -CARD_H / 2, width: CARD_W, height: CARD_H, rx: 8 }));
+  art.appendChild(el('rect', {
+    class: `place-card-fold side-${side === 'groom' ? 'groom' : 'bride'}`,
+    x: -CARD_W / 2, y: -CARD_H / 2, width: CARD_W, height: 6, rx: 3,
+  }));
+  // Monogram seal (left).
+  art.appendChild(el('circle', { class: 'token-circle', cx: -CARD_W / 2 + 12, cy: 3, r: 8.5 }));
+  const mono = el('text', { x: -CARD_W / 2 + 12, y: 3, class: 'token-circle-text' });
+  mono.textContent = name[0] ?? '?';
+  art.appendChild(mono);
+  // Name.
+  const shown = placeName(name);
+  const label = el('text', { class: 'token-label', x: 12, y: shown.length > 5 ? 7 : 7.5, 'text-anchor': 'middle' });
+  if (shown.length > 5) label.setAttribute('data-long', '1');
+  label.textContent = shown;
   art.appendChild(label);
   // Trait badge seal (top-right corner), only the first trait.
   if (traits.length > 0) {
     const t = traits[0]!;
+    art.appendChild(el('circle', { class: 'trait-badge-ring', cx: CARD_W / 2 - 2, cy: -CARD_H / 2 + 1, r: 10.5 }));
     const use = el('use', {
       class: 'trait-badge', href: `#seal-${sealFor(t)}`,
-      x: CARD_W / 2 - 10, y: -CARD_H / 2 - 2, width: 14, height: 14,
+      x: CARD_W / 2 - 9, y: -CARD_H / 2 - 6, width: 14, height: 14,
     });
     use.setAttribute('aria-label', traitName(t));
     art.appendChild(use);
@@ -271,9 +311,72 @@ function buildToken(id: string, name: string, traits: string[]): SVGGElement {
   return g;
 }
 
+/** Mark tokens that sit in a rule match (good or bad) so the plate edge shows it. */
+export function patchTokenMood(nodes: RoomNodes, bad: Set<string>, good: Set<string>): void {
+  for (const [id, token] of nodes.guestTokens) {
+    token.classList.toggle('bad', bad.has(id));
+    token.classList.toggle('good', good.has(id) && !bad.has(id));
+  }
+}
+
+/** One-shot "dropped onto a seat" animation on a token (no-op under reduced motion via CSS). */
+export function dropToken(nodes: RoomNodes, guest: string): void {
+  const token = nodes.guestTokens.get(guest);
+  if (!token) return;
+  token.classList.remove('dropped');
+  // Restart the CSS animation on the next frame without replacing the node.
+  requestAnimationFrame(() => token.classList.add('dropped'));
+}
+
+/**
+ * Floating +/− chips over a pair (the Sims-style consequence marker). They live
+ * in their own layer, are pointer-inert, and remove themselves; the board's
+ * interactive nodes are untouched.
+ */
+export function floatChips(nodes: RoomNodes, items: { x: number; y: number; text: string; neg: boolean }[]): void {
+  const layer = nodes.svg.querySelector('.float-layer');
+  if (!layer) return;
+  for (const it of items) {
+    const g = el('g', { class: `float-chip ${it.neg ? 'neg' : 'pos'}`, transform: `translate(${it.x},${it.y})` });
+    g.appendChild(el('rect', { class: 'chip-bg', x: -19, y: -11, width: 38, height: 22, rx: 11 }));
+    const t = el('text', { x: 0, y: 0 });
+    t.textContent = it.text;
+    g.appendChild(t);
+    layer.appendChild(g);
+    const remove = () => g.remove();
+    g.addEventListener('animationend', remove, { once: true });
+    setTimeout(remove, 1600);
+  }
+}
+
+/** Clear the floating chips (level switch / reception start). */
+export function clearFloatChips(nodes: RoomNodes): void {
+  nodes.svg.querySelector('.float-layer')?.replaceChildren();
+}
+
+/** Triangle arrowhead pointing from a toward b, stopping `stop` short of b. */
+function arrowPath(a: { x: number; y: number }, b: { x: number; y: number }, stop: number): string {
+  const dx = b.x - a.x;
+  const dy = b.y - a.y;
+  const len = Math.hypot(dx, dy) || 1;
+  const ux = dx / len;
+  const uy = dy / len;
+  const tipX = b.x - ux * stop;
+  const tipY = b.y - uy * stop;
+  const back = 17;
+  const half = 9;
+  const bx = tipX - ux * back;
+  const by = tipY - uy * back;
+  const lx = bx - uy * half;
+  const ly = by + ux * half;
+  const rx = bx + uy * half;
+  const ry = by - ux * half;
+  return `M${tipX} ${tipY} L${lx} ${ly} L${rx} ${ry} Z`;
+}
+
 function placeName(name: string): string {
   const first = name.split(/\s+/)[0] ?? name;
-  return first.length <= 8 ? first : initials(name);
+  return first.length <= 7 ? first : initials(name);
 }
 function initials(name: string): string {
   return name.split(/\s+/).slice(0, 2).map((p) => p[0] ?? '').join('').toUpperCase();
@@ -283,23 +386,18 @@ function sealFor(trait: string): string {
   if (trait === 'gossip') return 'grapevine';
   return 'tempest';
 }
-function haloClassFor(kind: string): string {
-  // Halo shares the ribbon's dash pattern so it doesn't erase type distinctions.
-  return `halo-${kind.toLowerCase()}`;
-}
-function roman(tableId: string): string {
-  const n = Number(tableId.replace(/^t/, ''));
-  const map: Record<string, string> = { 1: 'ONE', 2: 'TWO', 3: 'THREE', 4: 'FOUR', 5: 'FIVE', 6: 'SIX', 7: 'SEVEN', 8: 'EIGHT' };
-  return map[String(n)] ?? tableId.toUpperCase();
+function tableNumber(tableId: string): string {
+  return tableId.replace(/^t/, '');
 }
 
-/** A small three-leaf floral sprig for the table center. */
-function sprig(x: number, y: number): SVGGElement {
+/** A five-petal flower for the table centre. */
+function flower(x: number, y: number): SVGGElement {
   const g = el('g', { class: 'table-sprig' });
-  g.appendChild(el('path', { d: `M${x} ${y + 8} Q${x} ${y} ${x} ${y - 8}`, stroke: 'currentColor', 'stroke-width': 1, fill: 'none', class: 'table-sprig-stem' }));
-  g.appendChild(el('ellipse', { cx: x - 4, cy: y - 2, rx: 3, ry: 1.6, transform: `rotate(-30 ${x - 4} ${y - 2})` }));
-  g.appendChild(el('ellipse', { cx: x + 4, cy: y - 4, rx: 3, ry: 1.6, transform: `rotate(30 ${x + 4} ${y - 4})` }));
-  g.appendChild(el('ellipse', { cx: x, cy: y - 7, rx: 2.4, ry: 3 }));
+  for (let i = 0; i < 5; i++) {
+    const a = (i / 5) * 2 * Math.PI - Math.PI / 2;
+    g.appendChild(el('circle', { cx: x + 8 * Math.cos(a), cy: y + 8 * Math.sin(a), r: 6 }));
+  }
+  g.appendChild(el('circle', { cx: x, cy: y, r: 4.5, fill: '#F2B632', stroke: '#3B2330', 'stroke-width': 1.5 }));
   return g;
 }
 
@@ -308,7 +406,7 @@ function sprig(x: number, y: number): SVGGElement {
  * toggles classes). Evidence comes from the incident stored in the graph.
  */
 export function patchReception(nodes: RoomNodes, active: Incident | null): void {
-  const { svg, strings, halos, guestTokens } = nodes;
+  const { svg, strings, inks, halos, arrows, guestTokens } = nodes;
   svg.classList.toggle('reception-active', active !== null);
 
   const tableLayer = svg.querySelector('.table-layer');
@@ -327,7 +425,9 @@ export function patchReception(nodes: RoomNodes, active: Incident | null): void 
       else lit = active.involved.some((g) => a === g || b === g);
     }
     line.classList.toggle('beat-string', lit);
+    inks.get(key)?.classList.toggle('beat-string', lit);
     halos.get(key)?.classList.toggle('beat-string', lit);
+    arrows.get(key)?.classList.toggle('beat-string', lit);
   }
 }
 
