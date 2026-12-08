@@ -4,20 +4,55 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Table for Trouble</title>
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='13' fill='%237c5cbf'/%3E%3C/svg%3E" />
     <link rel="stylesheet" href="./style.css" />
   </head>
   <body>
-    <header>
-      <h1>Table for Trouble</h1>
-      <p>A wedding-seating puzzle played on Relate. The graph is the game state.</p>
+    <header class="topbar">
+      <div>
+        <h1>Table for Trouble</h1>
+        <p class="subtitle">A wedding-seating puzzle played on Relate. The graph is the game state.</p>
+      </div>
+      <div class="level-picker">
+        <label for="level-select">Wedding</label>
+        <select id="level-select"></select>
+      </div>
     </header>
+
     <main>
-      <section id="status" aria-live="polite">Loading the engine…</section>
-      <section id="board"></section>
-      <section id="score"></section>
-      <section id="queries"></section>
-      <pre id="raw"></pre>
+      <div id="status" class="status" aria-live="polite">Loading the engine…</div>
+
+      <div class="game-grid">
+        <section class="panel lobby-panel" aria-label="Guest lobby">
+          <h2>Guest lobby <span id="lobby-count" class="pill"></span></h2>
+          <p class="hint">Tap a guest, then tap a seat — or drag a guest onto a seat.</p>
+          <div id="lobby" class="lobby"></div>
+        </section>
+
+        <section class="panel room-panel" aria-label="Seating plan">
+          <div class="room-head">
+            <h2 id="room-title">The room</h2>
+            <div id="total-score" class="score-badge">—</div>
+          </div>
+          <div id="board" class="board"></div>
+          <div id="selection-hint" class="selection-hint"></div>
+        </section>
+
+        <section class="panel side-panel" aria-label="Live score">
+          <h2>Live sparks</h2>
+          <div id="sparks" class="sparks"></div>
+          <details class="drawer" id="queries-drawer">
+            <summary>Queries behind the score</summary>
+            <div id="queries"></div>
+          </details>
+        </section>
+      </div>
     </main>
+
+    <!-- Drag ghost lives OUTSIDE the rendered tree so re-renders can't replace it. -->
+    <div id="drag-layer" class="drag-layer" aria-hidden="true"></div>
+    <pre id="raw" class="raw"></pre>
+
     <script type="module" src="./app/main.js"></script>
   </body>
 </html>

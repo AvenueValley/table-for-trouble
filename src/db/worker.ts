@@ -71,7 +71,12 @@ interface RunMsg {
   statement: string;
   params?: Record<string, unknown>;
 }
-type InMsg = InitMsg | RunMsg;
+interface ResetMsg {
+  type: 'reset';
+  id: number;
+  seed?: SeedStatement[];
+}
+type InMsg = InitMsg | RunMsg | ResetMsg;
 
 const ready = load();
 
@@ -99,6 +104,24 @@ self.onmessage = async (event: MessageEvent<InMsg>) => {
       self.postMessage({ type: 'ready', seeded });
     } catch (e) {
       self.postMessage({ type: 'fatal', message: String((e as Error)?.message ?? e) });
+    }
+    return;
+  }
+
+  if (msg.type === 'reset') {
+    try {
+      db.reset();
+      let seeded = 0;
+      if (msg.seed) {
+        for (const s of msg.seed) {
+          const env = JSON.parse(execute(s.statement, s.params)) as Envelope;
+          if (env.error) throw new Error(`seed ${s.label}: ${env.error}`);
+          seeded++;
+        }
+      }
+      self.postMessage({ type: 'resetDone', id: msg.id, seeded });
+    } catch (e) {
+      self.postMessage({ type: 'failed', id: msg.id, message: String((e as Error)?.message ?? e), trap: isWasmTrap(e) });
     }
     return;
   }

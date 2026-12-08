@@ -70,6 +70,13 @@ export class WasmEngine implements Engine {
         else p.resolve(env);
         return;
       }
+      case 'resetDone': {
+        const p = this.pending.get(msg.id ?? -1);
+        if (!p) return;
+        this.pending.delete(msg.id ?? -1);
+        p.resolve({ columns: [], rows: [], error: null, stats: {} });
+        return;
+      }
       case 'failed': {
         const p = this.pending.get(msg.id ?? -1);
         if (!p) return;
@@ -95,6 +102,16 @@ export class WasmEngine implements Engine {
     const out: Envelope[] = [];
     for (const s of statements) out.push(await this.run(s.statement, s.params));
     return out;
+  }
+
+  /** Wipe the store and optionally re-seed it (one round-trip, level switch). */
+  async reset(seed?: SeedStatement[]): Promise<void> {
+    await this.ready;
+    const id = this.nextId++;
+    return new Promise<void>((resolve, reject) => {
+      this.pending.set(id, { resolve: () => resolve(), reject });
+      this.worker.postMessage({ type: 'reset', id, seed });
+    });
   }
 
   close(): void {

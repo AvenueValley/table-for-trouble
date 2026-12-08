@@ -17,6 +17,8 @@ export interface Engine {
   run(statement: string, params?: Record<string, unknown>): Promise<Envelope>;
   /** Run an ordered list of statements (e.g. a seed), each atomic on its own. */
   runAll(statements: SeedStatement[]): Promise<Envelope[]>;
+  /** Wipe the store; optionally re-seed it. Used on level switch. */
+  reset(seed?: SeedStatement[]): Promise<void>;
   /** Close the handle / release resources. */
   close(): void;
 }

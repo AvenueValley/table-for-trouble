@@ -7,6 +7,9 @@ Evolving document; the design doc (`DESIGN.md`) is the spec, this is the ledger.
 
 | Hash | Subject | What |
 | --- | --- | --- |
+| `3c9e71a` | `docs(log): front-end stack decision (D13-D15) after consulting Sol + Kimi` | Front-end decision + consultant advice. |
+| `51bb439` | `docs(log): record Stagehand evaluation (D12) — not adopted` | Stagehand verdict. |
+| `5f3b090` | `docs(log): record second commit in the ledger` | Ledger upkeep. |
 | `2cafb71` | `docs: verify contest rules from downloaded Devpost pages; record Playwright status` | Verified rules (DESIGN.md §10, LOG rules section, TODO deliverables, D10/D11). Doc-only. |
 | `41ac62b` | `feat: foundation — Relate WASM spike, schema, adapter, rules, stores, browser proof` | Initial commit: everything in "Completed work" below. All checks green. |
 
@@ -114,7 +117,34 @@ Drove real headless Chromium (Playwright's `headless_shell`, Chromium 136) via C
 - Note: the snap `/snap/bin/chromium` is broken (snap-confine cap_dac_override, and bundled chrome needs newer glibc); used the Playwright headless shell directly instead. `--dump-dom` snapshots before async worker init resolves — CDP with real wall-clock polling is the reliable method.
 
 ### Verification status
-- `make build`, `make test` (33/33), `make lint`, `make check`, `node build/scripts/build-store.js`, browser smoke test — all green.
+- `make build`, `make test` (49/49), `make lint`, `make check`, `node build/scripts/build-store.js`, browser smoke test (15/15) — all green.
+
+### Seating UI milestone (built this session, D13/D14/D15)
+Playable, browser-verified seating UI on the chosen vanilla stack. Files:
+- `src/ui/queries.ts` — every Cypher the UI runs. `TABLES`/`SEATS` (distinct geometry), `SEATED_GUESTS`/`LOBBY_GUESTS`/`ALL_GUESTS`, `SOCIAL_EDGES`, `SCORE_ROWS` (one adjacency read), `NEAR_EDGES`, `MOVE_OR_SWAP` (single atomic statement), `UNSEAT`.
+- `src/ui/controller.ts` — `GameController`: ONE serialized action queue, a revision token discarding stale/out-of-order query results, `Envelope.error` rejection, level load via `engine.reset(seed)` (no double-seed), tap-to-seat/drag commands, ephemeral UI state (selected guest, hovered seat) kept out of the game model.
+- `src/ui/render.ts` — `buildRoom()` builds SVG nodes ONCE per level (tables, seats, near-links, dedicated string layer, token layer); `patchRoom()` only patches attributes/classes. `nearestSeat()` geometric hit-testing via `getScreenCTM` (scale-safe). Stable DOM identity is the point.
+- `src/main.ts` — full interaction: tap/click guest → click seat, Pointer Events drag (threshold → `setPointerCapture` on body → ghost in `#drag-layer` outside the rendered tree), right-click to unseat, keyboard (Enter/Space/Esc), level picker (tutorial/mid/showpiece), live sparks + score, query drawer.
+- `public/index.html` + `style.css` — three-panel layout, relationship-string colors/arrows, reduced-motion support.
+- `src/rules.ts` — `scoreFromRows()` pure function (testable), `sparkLabel()` human captions.
+- `src/db/`: added `reset()` to the `Engine` interface, `WasmEngine` (a worker `reset` message that wipes + re-seeds in one round-trip), and `NodeEngine` (DETACH DELETE + re-seed).
+- `tests/run.ts` — expanded to 49 tests incl. seating invariants (one guest/seat, one seat/guest, same-seat no-op, swap exchange, deterministic score).
+- `spike/browser-smoke.mjs` — rewritten on **Playwright** (`playwright@1.56.1` pinned dev dep): 15 real-browser assertions (engine in worker, room render, stable DOM node identity across re-render, tap-to-seat swap, unseat, drag, level switch, zero console errors) + a screenshot (`spike/ui-screenshot.png`).
+- Verified in `spike/probe-swap.mjs` / `probe-noop*.mjs` against the real engine: `MOVE_OR_SWAP` handles lobby→empty, seated→empty, seated↔seated swap, lobby→occupied (bump), and `type(r)` for string kinds.
+
+**Bugs found and fixed during this milestone (all predicted by the consultants):**
+1. **Same-seat drop created TWO `SITS_IN` edges** (self-match) — verified in `probe-noop.mjs`. Fixed IN THE QUERY (`OPTIONAL MATCH (g)-[existing:SITS_IN]->(s)` + `DELETE existing`) AND guarded in the controller. `probe-noop2.mjs` confirms a true no-op.
+2. **Double-seeding**: the worker init AND `controller.load()` both seeded tutorial → 16 guests/4 duplicate tables. Removed the init seed; `controller.load()` is the single seeder.
+3. **Room built once with empty geometry**: first render happens before seeding finishes; an id-only rebuild check left the empty room forever. Rebuild on a geometry signature (`level:tables:seats`).
+4. **Level switch accumulated two weddings**: added `engine.reset(seed)`.
+5. **`ROOM_LAYOUT` returned one row per seat** → duplicate tables / broken viewBox. Split into distinct `TABLES` + `SEATS` queries.
+6. **Pointer capture on every `pointerdown` retargeted the following `click` to `<body>`**, breaking tap-to-seat. Capture only after the drag activation threshold.
+7. **Seated tokens intercepted seat clicks**: tagged each token with its `data-seat-id` so `seatFromEvent` resolves via the token too (enables swap).
+8. `/favicon.ico` 404 → inline data-URI favicon.
+9. Room title stale after level switch → derived from `view.level` each render.
+10. Raw `CRUSH_ON` captions → `sparkLabel()` human text.
+
+**Known simplifications (not bugs):** `SCORE_ROWS` scores ADJACENT pairs only — the full rule set (split-couple, jealousy, stranded) is not yet in the live score; non-adjacency social edges show as weight-0 sparks. `roundTableLayout()` still makes every table `NEAR` every other (wave-2 spillover will be meaningless until fixed). The cascade/reception itself is NOT built yet — that is the next milestone.
 
 ---
 
@@ -208,9 +238,10 @@ the README, the ≤2-min video, the topic tag, and the actual playable game.
 - [x] `tests/run.ts` — 33 headless tests against real WASM; determinism verified.
 
 ### Then — the game (re-cut after spike review)
-- [ ] Seating UI (SVG room, drag from lobby), live sparks, running score.
-- [ ] Reception cascade (waves as single atomic statements, written to graph), replay, "why" chains.
-- [ ] Hint ("who should swap?"), three levels (tutorial/mid/showpiece wired into UI).
+- [x] Seating UI (SVG room, tap-to-seat + drag), live sparks, running score, level picker — **DONE, browser-verified (15/15)**.
+- [ ] **Reception cascade** (waves as single atomic statements, written to graph), step-through replay, "why" chains. THIS IS THE NEXT MILESTONE — the game's payoff. Settle: numeric incident `seq` + `ORDER BY wave, seq`; role metadata on `INVOLVES` + relationship kind on the incident (preserve evidence in the graph, don't guess in the renderer); one cancellable replay controller (AbortController/generation); dim unrelated tables/strings, pulse involved guests, light the responsible string (color AND dash/width), one caption per beat, Next/Step/Skip, `prefers-reduced-motion`; fix all-`NEAR` topology before wave 2.
+- [ ] Wire the FULL rule set into the live score (split-couple, jealousy, stranded) — currently adjacency-only.
+- [ ] Hint ("who should swap?"), gossip column / "morning after" screen.
 - [ ] Planner mode: CSV import, auto-seat, export (usefulness story).
 - [ ] Query drawer polish.
 

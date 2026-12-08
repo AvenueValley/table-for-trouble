@@ -59,6 +59,11 @@ export class NodeEngine implements Engine {
     return out;
   }
 
+  async reset(seed?: SeedStatement[]): Promise<void> {
+    await this.run('MATCH (n) DETACH DELETE n');
+    if (seed) await this.runAll(seed);
+  }
+
   /** Flush a durable store to disk. No-op for :memory:. */
   checkpoint(): void {
     this.db.checkpoint();

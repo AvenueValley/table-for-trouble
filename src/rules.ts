@@ -147,6 +147,68 @@ export function ruleScore(rule: Rule, rows: Record<string, unknown>[]): number {
   return rule.weight * rows.length;
 }
 
+/**
+ * Compute the live score breakdown from a SCORE_ROWS result set (one query),
+ * rather than running every SCORING_RULES statement on each render. This is a
+ * PURE function so it is testable headlessly.
+ *
+ * Each row describes one social edge between two adjacent guests at the same
+ * table. We map it to matching rules and count each rule once per (a,b) pair.
+ * Returns deterministic, ordered lines with captions and a total.
+ */
+export interface ScoreLine {
+  rule: string;
+  caption: string;
+  weight: number;
+  count: number;
+  contribution: number;
+}
+
+export interface ScoreBreakdown {
+  total: number;
+  lines: ScoreLine[];
+}
+
+/** Which of our rules apply to a given (kind, adjacency) pair, and their weights. */
+function rulesForPair(kind: string): { id: string; caption: string; weight: number }[] {
+  switch (kind) {
+    case 'FEUDS_WITH':
+      return [{ id: 'feud-adjacent', caption: '{a} and {b} are feuding, seated side by side.', weight: -4 }];
+    case 'EX_OF':
+      return [{ id: 'ex-adjacent', caption: '{a} and {b} are exes, seated side by side.', weight: -3 }];
+    case 'FRIENDS_WITH':
+      return [{ id: 'good-company', caption: '{a} and {b} are friends, seated together.', weight: 1 }];
+    case 'OWES':
+      return [{ id: 'cornered', caption: '{a} owes {b}, trapped next to each other.', weight: -2 }];
+    case 'PARTNER_OF':
+      return [{ id: 'good-company', caption: '{a} and {b} are partners, seated together.', weight: 1 }];
+    default:
+      return [];
+  }
+}
+
+export function scoreFromRows(rows: Record<string, unknown>[]): ScoreBreakdown {
+  // name lookup is filled in by the caller via `resolveNames`; here we build
+  // id-based captions. The UI swaps {a}/{b} for names before display.
+  const byRule = new Map<string, ScoreLine>();
+  for (const row of rows) {
+    const kind = String(row['kind'] ?? '');
+    for (const r of rulesForPair(kind)) {
+      const key = r.id;
+      let line = byRule.get(key);
+      if (!line) {
+        line = { rule: key, caption: r.caption, weight: r.weight, count: 0, contribution: 0 };
+        byRule.set(key, line);
+      }
+      line.count++;
+      line.contribution = line.weight * line.count;
+    }
+  }
+  const lines = [...byRule.values()].sort((x, y) => x.rule.localeCompare(y.rule));
+  const total = lines.reduce((s, l) => s + l.contribution, 0);
+  return { total, lines };
+}
+
 /** The "why did this happen?" chain query (verified). */
 export const WHY_CHAIN = `MATCH p = (root:Incident {wave: 0})-[:TRIGGERED*0..3]->(i:Incident {id: $id})
 RETURN [n IN nodes(p) | n.id] AS chain`;

@@ -10,9 +10,10 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { Envelope } from '../src/schema.js';
 import { seedStatements, VERIFY_SEED, MOVE_GUEST } from '../src/db/seed.js';
-import { SCORING_RULES, WHY_CHAIN } from '../src/rules.js';
+import { SCORING_RULES, WHY_CHAIN, scoreFromRows } from '../src/rules.js';
 import { levelById } from '../src/levels.js';
 import { generateWedding } from '../src/gen.js';
+import { SCORE_ROWS, SEATED_GUESTS, LOBBY_GUESTS, SOCIAL_EDGES, MOVE_OR_SWAP, UNSEAT } from '../src/ui/queries.js';
 
 // __dirname is <root>/build/tests, so climb two to reach the project root.
 const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -149,6 +150,67 @@ MATCH (g:Guest {id:'g1'}) CREATE (i0)-[:INVOLVES]->(g)`);
   const { db, run } = freshDb();
   const begin = run('BEGIN');
   ok('BEGIN is a syntax error (no tx API)', begin.error !== null, String(begin.error));
+  db.free();
+}
+
+// --- 8. Seating UI queries + invariants (MOVE_OR_SWAP) --------------------
+// These are the graph-side of the seating UI. Both consultants named seating
+// invariants as the #1 bug risk, so we test them headlessly against the engine.
+{
+  const { db, run } = freshDb();
+  seed(db, levelById('tutorial'));
+
+  const seated = run(SEATED_GUESTS);
+  ok('UI SEATED_GUESTS returns 8 seated', seated.error === null && seated.rows.length === 8,
+    seated.error ?? String(seated.rows.length));
+  const lobby = run(LOBBY_GUESTS);
+  ok('UI LOBBY_GUESTS empty when all seated', lobby.error === null && lobby.rows.length === 0,
+    lobby.error ?? String(lobby.rows.length));
+  const social = run(SOCIAL_EDGES);
+  ok('UI SOCIAL_EDGES returns typed edges', social.error === null && social.rows.length > 0 &&
+    social.rows.every((r) => typeof r['kind'] === 'string'), social.error ?? '');
+  const scoreRows = run(SCORE_ROWS);
+  ok('UI SCORE_ROWS has no error', scoreRows.error === null, scoreRows.error ?? '');
+  const breakdown = scoreFromRows(scoreRows.rows);
+  ok('scoreFromRows is deterministic', JSON.stringify(breakdown) === JSON.stringify(scoreFromRows(scoreRows.rows)));
+  ok('scoreFromRows total is a finite number', Number.isFinite(breakdown.total), String(breakdown.total));
+
+  const invariants = () => {
+    const dupSeat = run(`MATCH (g:Guest)-[:SITS_IN]->(s:Seat) WITH s.id AS seat, count(*) AS n WHERE n > 1 RETURN seat`);
+    const dupGuest = run(`MATCH (g:Guest)-[:SITS_IN]->() WITH g.id AS g, count(*) AS n WHERE n > 1 RETURN g`);
+    return dupSeat.rows.length === 0 && dupGuest.rows.length === 0 && dupSeat.error === null && dupGuest.error === null;
+  };
+
+  // Unseat g1 -> lobby, then move to an occupied seat (bumps occupant to lobby).
+  ok('initially one guest/seat', invariants());
+  run(UNSEAT, { guest: 'g1' });
+  ok('after unseat, one guest/seat', invariants());
+  ok('LOBBY now has g1', run(LOBBY_GUESTS).rows.some((r) => r['guest'] === 'g1'));
+
+  run(MOVE_OR_SWAP, { guest: 'g1', seat: 's1' }); // lobby -> empty (s1 now empty)
+  ok('lobby->empty keeps invariants', invariants());
+
+  // Seated -> occupied: g2 (at s2) moves onto s5 (occupied by g6). g6 should
+  // land in g2's old seat (s2) — but s2 is empty after the earlier unseat of
+  // g1? No: g1 was at s1, so s2 stays occupied by g2 until now; g6 -> s2.
+  const beforeSwap = new Map(run(SEATED_GUESTS).rows.map((r) => [String(r['guest']), String(r['seat'])]));
+  run(MOVE_OR_SWAP, { guest: 'g2', seat: 's5' });
+  ok('seated<->seated swap keeps invariants', invariants());
+  const afterSwap = new Map(run(SEATED_GUESTS).rows.map((r) => [String(r['guest']), String(r['seat'])]));
+  ok('swap exchanges the two occupants', afterSwap.get('g2') === 's5' && afterSwap.get('g6') === beforeSwap.get('g2'),
+    JSON.stringify({ before: [...beforeSwap], after: [...afterSwap] }));
+
+  run(MOVE_OR_SWAP, { guest: 'g3', seat: 's7' }); // seated -> empty
+  ok('seated->empty keeps invariants', invariants());
+
+  // Same-seat no-op is guarded IN THE QUERY (defense in depth).
+  const snap = () => JSON.stringify(run(SEATED_GUESTS).rows);
+  const before = snap();
+  const noop = run(MOVE_OR_SWAP, { guest: 'g4', seat: 's3' });
+  ok('same-seat no-op has no error', noop.error === null, noop.error ?? '');
+  run(MOVE_OR_SWAP, { guest: 'g4', seat: 's3' }); // exact repeat
+  ok('repeated same-seat move is a true no-op', snap() === before, `${before} -> ${snap()}`);
+  ok('final seating invariants hold', invariants());
   db.free();
 }
 
