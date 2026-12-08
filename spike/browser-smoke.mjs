@@ -119,6 +119,86 @@ try {
   log(draggedSeated === 1, 'drag landed g2 in seat s5', String(draggedSeated));
   log(lobbyGuest !== null && lobbyGuest !== 'g2', 'previous occupant bumped to lobby', String(lobbyGuest));
 
+  // ---- Reception cascade (the payoff) -------------------------------------
+  // Reset to the pristine tutorial seating first (the drag tests above changed
+  // it), so the cascade has the known 2 -> 2 -> 1 = 5 incidents.
+  await page.selectOption('#level-select', 'mid');
+  await page.waitForFunction(() => document.querySelectorAll('g.seat[data-seat-id]').length === 16, { timeout: 15000 });
+  await page.selectOption('#level-select', 'tutorial');
+  await page.waitForFunction(() => document.querySelectorAll('g.seat[data-seat-id]').length === 8, { timeout: 15000 });
+  await page.waitForTimeout(200);
+
+  // Mark a seat node to verify stable DOM identity ACROSS cascade beats.
+  await page.evaluate(() => {
+    const s = document.querySelector('g.seat[data-seat-id="s1"]');
+    if (s) s.dataset.cascadeMarker = 'stable';
+  });
+
+  await page.click('#start-reception');
+  // Wait for the first beat caption to appear (waves wrote to the graph).
+  await page.waitForSelector('#beat .beat-card', { timeout: 15000 });
+  log(await page.locator('#beat .beat-card').count() === 1, 'reception shows the first incident beat');
+  log(await page.locator('#reception-controls').isVisible(), 'reception controls appear');
+  log(await page.locator('#start-reception').isHidden(), 'start button hidden during reception');
+  log(await page.locator('svg.room.reception-active').count() === 1, 'room enters reception spotlight mode');
+  log(await page.locator('.guest-token.beat-guest').count() > 0, 'involved guests highlighted on the beat');
+
+  // A screenshot of the active cascade beat, for the demo video.
+  await page.screenshot({ path: 'spike/cascade-screenshot.png', fullPage: true });
+  console.log('  (screenshot: spike/cascade-screenshot.png)');
+
+  // Step through one beat and confirm the SAME seat DOM node survived.
+  const beat1 = await page.locator('#beat .beat-count').textContent();
+  await page.click('#step-btn');
+  await page.waitForTimeout(150);
+  const beat2 = await page.locator('#beat .beat-count').textContent();
+  log(beat1 !== beat2, 'Next advances to a different incident', `${beat1} -> ${beat2}`);
+  const sameAfterBeat = await page.evaluate(() =>
+    document.querySelector('g.seat[data-seat-id="s1"]')?.dataset.cascadeMarker === 'stable');
+  log(sameAfterBeat, 'seat DOM node survives across cascade beats (stable identity)');
+
+  // Why? shows the causal chain read from the graph.
+  await page.click('#why-btn');
+  await page.waitForSelector('#why-panel:not([hidden])', { timeout: 10000 });
+  log(await page.locator('#why-panel .why-node').count() >= 1, 'Why? shows a causal chain from the graph');
+  const whyCount = await page.locator('#why-panel .why-node').count();
+
+  // Double-start protection: clicking Start again mid-reception must NOT re-run
+  // the waves / duplicate incidents (both consultants named this bug risk).
+  // The start button is hidden, so dispatch the click programmatically to
+  // exercise the controller's phase guard directly. Compare the "of N" count.
+  const timelineLenBefore = (await page.locator('#beat .beat-count').textContent() ?? '').match(/of (\d+)/)?.[1];
+  await page.evaluate(() => document.getElementById('start-reception').click());
+  await page.waitForTimeout(300);
+  const timelineLenAfter = (await page.locator('#beat .beat-count').textContent() ?? '').match(/of (\d+)/)?.[1];
+  log(timelineLenBefore === timelineLenAfter && timelineLenBefore !== undefined,
+    'double-start does not duplicate the timeline', `${timelineLenBefore} -> ${timelineLenAfter}`);
+
+  // Play/Pause lifecycle: one cancellable controller, no double-advance.
+  const beatBeforePlay = await page.locator('#beat .beat-count').textContent();
+  await page.click('#play-pause'); // Play
+  await page.waitForTimeout(1600); // one 1.3s period
+  await page.click('#play-pause'); // Pause
+  const beatAfterPlay = await page.locator('#beat .beat-count').textContent();
+  log(beatBeforePlay !== beatAfterPlay, 'Play advances a beat', `${beatBeforePlay} -> ${beatAfterPlay}`);
+  await page.waitForTimeout(1600); // a further period while paused
+  const beatAfterPause = await page.locator('#beat .beat-count').textContent();
+  log(beatAfterPlay === beatAfterPause, 'Pause stops the timer (no stale advance)', `${beatAfterPlay} -> ${beatAfterPause}`);
+
+  // Skip to results -> "the morning after" appears with stats.
+  await page.click('#skip-btn');
+  await page.waitForSelector('#results:not([hidden])', { timeout: 10000 });
+  log(await page.locator('#results .stat').count() >= 4, 'results screen shows the morning-after stats');
+  const dramaTxt = await page.locator('#results').textContent();
+  log(/Total drama/.test(dramaTxt ?? ''), 'results include total drama', (dramaTxt ?? '').slice(0, 80));
+
+  // Back to seating re-enables seating (start button returns, spotlight clears).
+  await page.click('#back-btn');
+  await page.waitForSelector('#start-reception:not([hidden])', { timeout: 10000 });
+  log(await page.locator('#start-reception').isVisible(), 'back-to-seating returns the start button');
+  log(await page.locator('svg.room.reception-active').count() === 0, 'back-to-seating clears the spotlight');
+  log(await page.locator('#results').isHidden(), 'back-to-seating hides results');
+
   // Level switch: rebuild room with 16 seats, no console errors.
   await page.selectOption('#level-select', 'mid');
   await page.waitForFunction(() => document.querySelectorAll('g.seat[data-seat-id]').length === 16, { timeout: 15000 });

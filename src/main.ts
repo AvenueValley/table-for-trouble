@@ -10,7 +10,9 @@ import { levelById, LEVEL_IDS } from './levels.js';
 import { generateWedding } from './gen.js';
 import type { Wedding } from './schema.js';
 import { GameController, type ViewSnapshot, type EphemeralState } from './ui/controller.js';
-import { buildRoom, patchRoom, nearestSeat, levelLabel, type RoomNodes } from './ui/render.js';
+import { buildRoom, patchRoom, patchReception, nearestSeat, levelLabel, type RoomNodes } from './ui/render.js';
+import { incidentCaption, WAVE_LABELS } from './ui/cascade.js';
+import type { ReceptionView } from './ui/controller.js';
 
 const LEVELS: { id: string; label: string; wedding: () => Wedding }[] = [
   { id: 'tutorial', label: 'Tutorial (8)', wedding: () => levelById('tutorial') },
@@ -32,6 +34,18 @@ const selectionHint = $('selection-hint');
 const dragLayer = $('drag-layer');
 const levelSelect = $<HTMLSelectElement>('level-select');
 const raw = $<HTMLPreElement>('raw');
+// Reception panel
+const receptionEl = $('reception');
+const startBtn = $<HTMLButtonElement>('start-reception');
+const controlsEl = $('reception-controls');
+const playPauseBtn = $<HTMLButtonElement>('play-pause');
+const stepBtn = $<HTMLButtonElement>('step-btn');
+const skipBtn = $<HTMLButtonElement>('skip-btn');
+const whyBtn = $<HTMLButtonElement>('why-btn');
+const backBtn = $<HTMLButtonElement>('back-btn');
+const beatEl = $('beat');
+const whyPanel = $('why-panel');
+const resultsEl = $('results');
 
 let controller: GameController;
 let nodes: RoomNodes | null = null;
@@ -54,9 +68,11 @@ function render(view: ViewSnapshot, ui: EphemeralState): void {
   for (const g of view.guests) nameOf.set(g.guest, g.name);
 
   patchRoom(nodes, view, ui);
+  patchReception(nodes, view.reception.active);
   renderLobby(view, ui);
   renderScore(view);
   renderQueries(view);
+  renderReception(view);
   roomTitle.textContent = levelLabel(view.level);
   selectionHint.textContent = ui.selectedGuest
     ? `${nameOf.get(ui.selectedGuest) ?? ui.selectedGuest} selected — click a seat (Esc to cancel).`
@@ -134,6 +150,124 @@ function renderQueries(view: ViewSnapshot): void {
   }
 }
 
+// ---------------------------------------------------------------------------
+// Reception render (patched panels; the SVG room is never rebuilt)
+// ---------------------------------------------------------------------------
+function renderReception(view: ViewSnapshot): void {
+  const r: ReceptionView = view.reception;
+  const inReception = r.phase === 'reception';
+  const inResults = r.phase === 'results';
+
+  // Start button only in seating; controls only in reception/results.
+  startBtn.hidden = r.phase !== 'seating';
+  startBtn.disabled = view.busy;
+  controlsEl.hidden = r.phase === 'seating';
+  stepBtn.disabled = !inReception;
+  skipBtn.disabled = !inReception;
+  whyBtn.disabled = !inReception;
+  playPauseBtn.textContent = r.playing ? 'Pause' : 'Play';
+  playPauseBtn.disabled = !inReception;
+  backBtn.hidden = r.phase === 'seating';
+
+  // Seating is frozen during the reception/results.
+  lobbyEl.classList.toggle('frozen', r.phase !== 'seating');
+  board.classList.toggle('frozen', r.phase !== 'seating');
+
+  // Beat caption (one incident at a time).
+  beatEl.textContent = '';
+  if (r.active) {
+    const card = document.createElement('div');
+    card.className = 'beat-card';
+    const label = document.createElement('div');
+    label.className = 'wave-label';
+    label.textContent = WAVE_LABELS[r.active.wave] ?? `Wave ${r.active.wave}`;
+    const caption = document.createElement('p');
+    caption.className = 'beat-caption';
+    caption.textContent = incidentCaption(r.active, nameOf);
+    const count = document.createElement('div');
+    count.className = 'beat-count';
+    count.textContent = `Incident ${r.cursor + 1} of ${r.timeline.length} · severity ${r.active.severity} · ${r.active.tbl}`;
+    card.append(label, caption, count);
+    beatEl.appendChild(card);
+  } else if (inReception) {
+    const hint = document.createElement('p');
+    hint.className = 'beat-hint';
+    hint.textContent = 'The reception is underway…';
+    beatEl.appendChild(hint);
+  } else if (r.phase === 'seating') {
+    const hint = document.createElement('p');
+    hint.className = 'beat-hint';
+    hint.textContent = 'Arrange the guests, then press Start the reception to see what your seating causes.';
+    beatEl.appendChild(hint);
+  } else {
+    const hint = document.createElement('p');
+    hint.className = 'beat-hint';
+    hint.textContent = 'Scroll up to see who sat where, or go back to rearrange.';
+    beatEl.appendChild(hint);
+  }
+
+  // "Why did this happen?" chain.
+  if (r.why) {
+    whyPanel.hidden = false;
+    whyPanel.textContent = '';
+    const title = document.createElement('div');
+    title.innerHTML = '<strong>Why did this happen?</strong> The causal chain, read from the graph:';
+    const chain = document.createElement('div');
+    chain.className = 'why-chain';
+    r.why.chain.forEach((id, idx) => {
+      if (idx > 0) {
+        const arrow = document.createElement('span');
+        arrow.className = 'why-arrow';
+        arrow.textContent = '→';
+        chain.appendChild(arrow);
+      }
+      const node = document.createElement('span');
+      node.className = 'why-node';
+      node.textContent = id;
+      chain.appendChild(node);
+    });
+    whyPanel.append(title, chain);
+  } else {
+    whyPanel.hidden = true;
+    whyPanel.textContent = '';
+  }
+
+  // Results ("the morning after").
+  if (inResults) {
+    resultsEl.hidden = false;
+    resultsEl.textContent = '';
+    const h = document.createElement('h3');
+    h.textContent = 'The morning after';
+    const grid = document.createElement('div');
+    grid.className = 'result-grid';
+    const waves = new Map<number, number>();
+    for (const i of r.timeline) waves.set(i.wave, (waves.get(i.wave) ?? 0) + 1);
+    const stats: { label: string; value: string }[] = [
+      { label: 'Incidents', value: String(r.timeline.length) },
+      { label: 'Total drama', value: String(r.dramaTotal) },
+      { label: 'Sparks', value: String(waves.get(0) ?? 0) },
+      { label: 'Sides taken', value: String(waves.get(1) ?? 0) },
+      { label: 'Spillovers', value: String(waves.get(2) ?? 0) },
+      { label: 'Seating score', value: `${view.score.total >= 0 ? '+' : ''}${view.score.total}` },
+    ];
+    for (const s of stats) {
+      const wrap = document.createElement('div');
+      wrap.className = 'stat';
+      const strong = document.createElement('strong');
+      strong.textContent = s.value;
+      const lbl = document.createElement('span');
+      lbl.textContent = s.label;
+      wrap.append(strong, lbl);
+      grid.appendChild(wrap);
+    }
+    resultsEl.append(h, grid);
+  } else {
+    resultsEl.hidden = true;
+    resultsEl.textContent = '';
+  }
+  receptionEl.classList.toggle('active', r.phase !== 'seating');
+}
+
 function initials(name: string): string {
   return name.split(/\s+/).slice(0, 2).map((p) => p[0] ?? '').join('').toUpperCase();
 }
@@ -208,12 +342,20 @@ function endDrag(commit: boolean, x: number, y: number): void {
 
 let suppressClick = false;
 
+/** Seating is frozen once the reception starts (Sol + Kimi: disable
+ * conflicting actions during a write/playback). */
+function seatingLocked(): boolean {
+  return controller !== undefined && controller.getView().reception.phase !== 'seating';
+}
+
 // Event delegation on stable containers.
 lobbyEl.addEventListener('pointerdown', (e) => {
+  if (seatingLocked()) return;
   const g = guestFromEvent(e.target);
   if (g && e.button === 0) startDrag(g, e);
 });
 board.addEventListener('pointerdown', (e) => {
+  if (seatingLocked()) return;
   const g = guestFromEvent(e.target);
   if (g && e.button === 0) startDrag(g, e);
 });
@@ -245,6 +387,7 @@ document.addEventListener('keydown', (e) => {
 document.addEventListener('click', (e) => {
   if (suppressClick) { suppressClick = false; return; }
   if (drag?.active) return;
+  if (seatingLocked()) return;
   const seat = seatFromEvent(e.target);
   const guest = guestFromEvent(e.target);
   const ui = controller.getUI();
@@ -279,6 +422,7 @@ document.addEventListener('keydown', (e) => {
 
 // Right-click / contextmenu on a seated guest -> return to lobby.
 board.addEventListener('contextmenu', (e) => {
+  if (seatingLocked()) return;
   const guest = guestFromEvent(e.target);
   if (!guest) return;
   e.preventDefault();
@@ -301,6 +445,22 @@ levelSelect.addEventListener('change', async () => {
   queriesEl.textContent = ''; // rebuild drawer for the level
   await controller.load(l.wedding());
 });
+
+// ---------------------------------------------------------------------------
+// Reception controls
+// ---------------------------------------------------------------------------
+startBtn.addEventListener('click', () => { void controller.startReception(); });
+playPauseBtn.addEventListener('click', () => {
+  const r = controller.getView().reception;
+  if (r.playing) controller.pause();
+  else controller.play();
+});
+stepBtn.addEventListener('click', () => controller.step());
+skipBtn.addEventListener('click', () => controller.skipToResults());
+whyBtn.addEventListener('click', () => { void controller.showWhy(); });
+backBtn.addEventListener('click', () => { void controller.backToSeating(); });
+// Clicking the why-panel dismisses it.
+whyPanel.addEventListener('click', () => controller.clearWhy());
 
 // ---------------------------------------------------------------------------
 // Boot

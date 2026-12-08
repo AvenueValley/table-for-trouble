@@ -145,7 +145,20 @@ Playable, browser-verified seating UI on the chosen vanilla stack. Files:
 9. Room title stale after level switch → derived from `view.level` each render.
 10. Raw `CRUSH_ON` captions → `sparkLabel()` human text.
 
-**Known simplifications (not bugs):** `SCORE_ROWS` scores ADJACENT pairs only — the full rule set (split-couple, jealousy, stranded) is not yet in the live score; non-adjacency social edges show as weight-0 sparks. `roundTableLayout()` still makes every table `NEAR` every other (wave-2 spillover will be meaningless until fixed). The cascade/reception itself is NOT built yet — that is the next milestone.
+**Known simplifications (not bugs):** `SCORE_ROWS` scores ADJACENT pairs only — the full rule set (split-couple, jealousy, stranded) is not yet in the live score; non-adjacency social edges show as weight-0 sparks. `roundTableLayout()` still makes every table `NEAR` every other (wave-2 spillover is not a meaningful spatial reveal for large levels yet).
+
+### Reception cascade milestone (built this session — the game's payoff)
+Browser-verified, end to end. Files:
+- `src/ui/cascade.ts` — all cascade Cypher + types. `WAVE0` (negative adjacency → spark `Incident`s), `WAVE1` (taking sides), `WAVE2` (spillover to a `NEAR` table), `NORMALIZE_SEQ` (numeric per-wave seq), `CLEAR_CASCADE` (re-runnable), `TIMELINE` (ordered, with involved guests), `WHY_CHAIN` (variable-length `TRIGGERED` from a wave-0 root), `WAVE_LABELS`, `incidentCaption()` (evidence-driven captions). **Every wave is ONE atomic statement**, MATCH-first (no duplicate nodes), and stores evidence in the graph: `kind`, `a`/`b`, `tbl`, `severity`, `wave`, `seq`, `cause`, and `role` on `INVOLVES` edges + `TRIGGERED` causal links.
+- `src/ui/controller.ts` — `ReceptionView`/`Phase`; `startReception()` (enqueued, phase-guarded against double-start, runs waves in order), `loadTimeline()`, `setCursor`/`step`/`play`/`pause`/`skipToResults`/`showWhy`/`clearWhy`/`backToSeating`, a **single cancellable replay controller** (`playbackGeneration` token + one timer). Seating is frozen during reception. All playback state is ephemeral UI state; incidents/causes stay in the graph.
+- `src/ui/render.ts` — `patchReception()` toggles spotlight classes on the STABLE SVG nodes (never rebuilds): dim unrelated tables/strings, ring involved guests, light the responsible string, highlight the active table. Table circles tagged `data-table-id`.
+- `src/main.ts` — reception panel render (`renderReception`): beat card (wave label + caption + count), Play/Pause/Next/Skip/Why/Back controls, why-chain panel, "morning after" results (incidents, total drama, per-wave counts, seating score), `seatingLocked()` guard.
+- `public/index.html` + `style.css` — reception panel markup + spotlight/controls/why/results CSS + reduced-motion.
+- `tests/run.ts` — 14 new headless tests: waves error-free, 3-wave timeline, `wave,seq` ordering, numeric seq, evidence stored, wave-0 has 2 instigators, INVOLVES roles, why-chain root→spillover, captions, **determinism** (identical re-run), CLEAR_CASCADE, no duplicate guests. **63/63 total.**
+- `spike/probe-cascade.mjs` / `probe-cascade2.mjs` — real-engine validation (tutorial: 2 sparks → 2 joins → 1 spillover; seq normalization; why-chain `["i0_…","i1_…","i2_…"]`; full timeline).
+- `spike/browser-smoke.mjs` — **31/31** real-Chromium assertions incl. cascade: first beat, controls, spotlight, involved-guest highlight, **stable DOM node across beats**, Next advances, double-start protection, Why-chain, Play advances / Pause stops stale timer, results stats, back-to-seating clears everything. Screenshots `spike/cascade-screenshot.png` (active beat) + `spike/ui-screenshot.png`.
+
+**Bugs found and fixed during this milestone:** (1) wave-1 Cypher had a broken apostrophe string (`'''s`) — replaced with neutral text; (2) TypeScript control-flow narrowing rejected an impossible `phase !== 'results'` check in `play()` — restructured with an explicit `Phase` read. The consultants' predicted risks (double-start, stale playback timer, unstable animation targets, guessing evidence in the renderer) were all designed against and tested.
 
 ---
 
@@ -240,9 +253,10 @@ the README, the ≤2-min video, the topic tag, and the actual playable game.
 
 ### Then — the game (re-cut after spike review)
 - [x] Seating UI (SVG room, tap-to-seat + drag), live sparks, running score, level picker — **DONE, browser-verified (15/15)**.
-- [ ] **Reception cascade** (waves as single atomic statements, written to graph), step-through replay, "why" chains. THIS IS THE NEXT MILESTONE — the game's payoff. Settle: numeric incident `seq` + `ORDER BY wave, seq`; role metadata on `INVOLVES` + relationship kind on the incident (preserve evidence in the graph, don't guess in the renderer); one cancellable replay controller (AbortController/generation); dim unrelated tables/strings, pulse involved guests, light the responsible string (color AND dash/width), one caption per beat, Next/Step/Skip, `prefers-reduced-motion`; fix all-`NEAR` topology before wave 2.
+- [x] **Reception cascade** — **DONE, browser-verified (31/31)**. Waves as single atomic statements written to the graph; step-through replay; why-chains; numeric `seq` + `ORDER BY wave, seq`; role metadata on `INVOLVES` + relationship kind on each incident (evidence in the graph, never guessed in the renderer); one cancellable replay controller (generation token); spotlight (dim tables/strings, ring involved guests, light the responsible string); one caption per beat; Play/Pause/Next/Skip/Why/Back; reduced-motion; results ("morning after"). See the milestone section below.
+- [ ] Fix all-`NEAR` topology (`roundTableLayout` makes every table NEAR every other) so wave-2 spillover is a meaningful spatial reveal. Currently acceptable for the 2-table tutorial but should be addressed for the 40-guest showpiece.
 - [ ] Wire the FULL rule set into the live score (split-couple, jealousy, stranded) — currently adjacency-only.
-- [ ] Hint ("who should swap?"), gossip column / "morning after" screen.
+- [ ] Hint ("who should swap?").
 - [ ] Planner mode: CSV import, auto-seat, export (usefulness story).
 - [ ] Query drawer polish.
 - [ ] **Wedding-reception theming for the real UI** (user request, Dec 8): the current UI is a clean generic 3-panel layout; give it a wedding/reception look later — palette, typography, table/seat styling, strings, reception/cascade presentation. First impressions matter for a game; the user said "for the real UI later", so this is polish AFTER the cascade, not a blocker.
@@ -254,10 +268,12 @@ the README, the ≤2-min video, the topic tag, and the actual playable game.
 - [ ] `relate` topic tag on the public repo (+ `relate-neo4j-hackathon`), repo public.
 - [ ] Add an open-source license (Apache-2.0/MIT).
 - [ ] Statement of Relate capabilities / third-party tools / AI use (LOG.md + README).
-- [ ] ≤2-min demo video, accessible without login. (Playwright screenshots could
-      help here; library not installed — see D11.)
+- [ ] ≤2-min demo video, accessible without login. Playwright screenshots now
+      available: `spike/ui-screenshot.png` (seating) and
+      `spike/cascade-screenshot.png` (active cascade beat).
 - [ ] Confirm `.rl` stores committed and documented as "where the data lives".
-- [ ] Optional: install `playwright` for robust screenshots/OPFS/trap testing.
+- [x] `playwright@1.56.1` installed pinned dev-only (D15), used by
+      `spike/browser-smoke.mjs`.
 
 ### Cut order if late
 LLM garnish → random weddings → wave 2 → auto-seat. **Never cut** three levels, cascade replay, README.

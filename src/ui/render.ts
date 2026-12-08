@@ -10,6 +10,7 @@
 
 import type { ViewSnapshot, EphemeralState } from './controller.js';
 import type { Wedding } from '../schema.js';
+import type { Incident } from './cascade.js';
 
 const SEAT_R = 20;
 const TABLE_R = 66;
@@ -60,7 +61,7 @@ export function buildRoom(root: HTMLElement, view: ViewSnapshot): RoomNodes {
     }));
   }
   for (const t of tables) {
-    tableLayer.appendChild(el('circle', { cx: t.x, cy: t.y, r: TABLE_R, class: 'table' }));
+    tableLayer.appendChild(el('circle', { cx: t.x, cy: t.y, r: TABLE_R, class: 'table', 'data-table-id': t.id }));
     const label = el('text', { x: t.x, y: t.y - TABLE_R - 10, 'text-anchor': 'middle', class: 'table-label' });
     label.textContent = t.name;
     tableLayer.appendChild(label);
@@ -183,6 +184,56 @@ export function patchRoom(nodes: RoomNodes, view: ViewSnapshot, ui: EphemeralSta
     g.classList.toggle('valid-target', ui.selectedGuest !== null);
   }
   nodes.selectedGuest = ui.selectedGuest;
+}
+
+/**
+ * Apply the active cascade beat's spotlight to the STABLE room nodes. Called
+ * after patchRoom each render; it only toggles classes, so DOM identity (and
+ * any in-flight CSS/WAAPI animation) survives. Evidence comes from the
+ * incident stored in the graph — never guessed here (Sol + Kimi advice).
+ */
+export function patchReception(nodes: RoomNodes, active: Incident | null): void {
+  const { svg, strings, guestTokens } = nodes;
+  svg.classList.toggle('reception-active', active !== null);
+
+  // Tables: highlight the incident's table.
+  const tableLayer = svg.querySelector('.table-layer');
+  if (tableLayer) {
+    for (const child of Array.from(tableLayer.children)) {
+      // table circles + labels are interleaved; the label text holds the name.
+      // We match by the incident tbl id via the seat data instead — but circles
+      // have no id, so tag them at build time (see buildRoom: data-table-id).
+      child.classList.remove('active-table');
+    }
+    if (active) {
+      const activeCircle = tableLayer.querySelector(`[data-table-id="${active.tbl}"]`);
+      activeCircle?.classList.add('active-table');
+    }
+  }
+
+  // Guest tokens: light the involved guests.
+  const involved = new Set(active?.involved ?? []);
+  for (const [id, token] of guestTokens) {
+    token.classList.toggle('beat-guest', active !== null && involved.has(id));
+  }
+
+  // Relationship strings: light the responsible one(s) for the beat. For a
+  // wave-0 spark, the FEUDS_WITH/EX_OF/OWES string between a and b; for later
+  // waves, the string that links the joiner to the cause is approximated by
+  // any string touching an involved guest (still evidence-driven: involved[]).
+  for (const [key, line] of strings) {
+    let lit = false;
+    if (active) {
+      const [a, b] = key.split('|');
+      if (active.wave === 0) {
+        lit = (a === active.a && b === active.b) || (a === active.b && b === active.a);
+      } else {
+        lit = active.involved.some((g) => a === g || b === g);
+      }
+    }
+    line.classList.toggle('beat-string', lit);
+  }
+
 }
 
 /** Seat center coordinates in SVG user units (for geometric hit-testing). */

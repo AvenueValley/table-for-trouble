@@ -121,6 +121,53 @@ main { max-width: 1400px; margin: 0 auto; padding: 1rem 1.5rem 2rem; }
 .drawer pre { background: #f6f1e9; padding: .5rem; overflow-x: auto; font-size: .68rem; border-radius: .4rem; }
 .raw { display: none; }
 
+/* ---- Reception / cascade ---- */
+.lobby.frozen, .board.frozen { pointer-events: none; opacity: .75; }
+.reception { margin-top: 1rem; }
+.reception.active { border-color: var(--accent); }
+.reception-head { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; }
+.btn {
+  font: inherit; font-size: .82rem; padding: .4rem .8rem; border-radius: .4rem;
+  border: 1px solid var(--line); background: var(--panel); color: var(--ink); cursor: pointer;
+  transition: background .12s, border-color .12s;
+}
+.btn:hover { background: #f1e9dd; }
+.btn:disabled { opacity: .45; cursor: default; }
+.btn.primary { background: var(--accent); color: #fff; border-color: var(--accent); font-weight: 600; }
+.btn.primary:hover { background: #6a4ba8; }
+.reception-controls { display: flex; flex-wrap: wrap; gap: .4rem; }
+.reception-controls[hidden], #why-panel[hidden], #results[hidden] { display: none; }
+
+.beat { margin-top: .8rem; min-height: 3.4rem; }
+.beat-hint { color: var(--muted); font-size: .85rem; }
+.beat-card { padding: .7rem .9rem; border-radius: .5rem; background: #fbf4ec; border-left: 4px solid var(--accent); }
+.beat-card .wave-label { font-size: .7rem; text-transform: uppercase; letter-spacing: .06em; color: var(--accent); font-weight: 700; }
+.beat-card .beat-caption { font-size: .95rem; margin: .15rem 0 0; }
+.beat-card .beat-count { font-size: .72rem; color: var(--muted); margin-top: .25rem; }
+
+.why-panel { margin-top: .7rem; padding: .6rem .9rem; border-radius: .5rem; background: #f0ebf9; border: 1px solid #e0d4f0; font-size: .82rem; }
+.why-panel strong { color: var(--accent); }
+.why-chain { display: flex; flex-wrap: wrap; gap: .3rem; align-items: center; margin-top: .3rem; }
+.why-node { background: #fff; border: 1px solid #d8c8ee; border-radius: .3rem; padding: .1rem .45rem; font-family: ui-monospace, monospace; font-size: .72rem; }
+.why-arrow { color: var(--accent); }
+
+.results { margin-top: .7rem; padding: .8rem 1rem; border-radius: .5rem; background: #f3ecdf; }
+.results h3 { margin: 0 0 .3rem; }
+.results .result-grid { display: flex; flex-wrap: wrap; gap: 1.5rem; margin-top: .5rem; }
+.results .stat { font-size: .85rem; }
+.results .stat strong { font-size: 1.3rem; display: block; }
+
+/* Cascade active-beat spotlight: dim unrelated tables + strings, pulse the
+   involved guest tokens, light the responsible relationship string. */
+.room.reception-active .table { opacity: .35; }
+.room.reception-active .table.active-table { opacity: 1; stroke: var(--drama); stroke-width: 4; }
+.room.reception-active .string { opacity: .06; }
+.room.reception-active .string.beat-string { opacity: 1; stroke-width: 5; }
+.room.reception-active .guest-token { opacity: .3; }
+.room.reception-active .guest-token.beat-guest { opacity: 1; }
+.room.reception-active .guest-token.beat-guest .token-circle { stroke: var(--drama); stroke-width: 4; }
+.room.reception-active .seat { opacity: .5; }
+
 @media (prefers-reduced-motion: reduce) {
   * { transition-duration: 0s !important; animation-duration: 0s !important; }
 }

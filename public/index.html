@@ -47,6 +47,26 @@
           </details>
         </section>
       </div>
+
+      <!-- Reception: the game's payoff. A step-through cascade with a caption,
+           playback controls, a "why" chain, and a morning-after result. -->
+      <section id="reception" class="panel reception" aria-label="The reception">
+        <div class="reception-head">
+          <button id="start-reception" class="btn primary" type="button">Start the reception</button>
+          <div id="reception-controls" class="reception-controls" hidden>
+            <button id="play-pause" class="btn" type="button">Play</button>
+            <button id="step-btn" class="btn" type="button">Next ›</button>
+            <button id="skip-btn" class="btn" type="button">Skip to results ››</button>
+            <button id="why-btn" class="btn" type="button">Why?</button>
+            <button id="back-btn" class="btn" type="button">← Back to seating</button>
+          </div>
+        </div>
+        <div id="beat" class="beat">
+          <p class="beat-hint">Arrange the guests, then press <strong>Start the reception</strong> to see what your seating causes.</p>
+        </div>
+        <div id="why-panel" class="why-panel" hidden></div>
+        <div id="results" class="results" hidden></div>
+      </section>
     </main>
 
     <!-- Drag ghost lives OUTSIDE the rendered tree so re-renders can't replace it. -->

@@ -14,6 +14,10 @@ import { SCORING_RULES, WHY_CHAIN, scoreFromRows } from '../src/rules.js';
 import { levelById } from '../src/levels.js';
 import { generateWedding } from '../src/gen.js';
 import { SCORE_ROWS, SEATED_GUESTS, LOBBY_GUESTS, SOCIAL_EDGES, MOVE_OR_SWAP, UNSEAT } from '../src/ui/queries.js';
+import {
+  WAVE0, WAVE1, WAVE2, NORMALIZE_SEQ, CLEAR_CASCADE, TIMELINE,
+  WHY_CHAIN as CASCADE_WHY_CHAIN, incidentCaption, type Incident,
+} from '../src/ui/cascade.js';
 
 // __dirname is <root>/build/tests, so climb two to reach the project root.
 const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -211,6 +215,81 @@ MATCH (g:Guest {id:'g1'}) CREATE (i0)-[:INVOLVES]->(g)`);
   run(MOVE_OR_SWAP, { guest: 'g4', seat: 's3' }); // exact repeat
   ok('repeated same-seat move is a true no-op', snap() === before, `${before} -> ${snap()}`);
   ok('final seating invariants hold', invariants());
+  db.free();
+}
+
+// --- 9. Reception cascade: waves, timeline, why-chain, determinism ---------
+// The game's payoff, tested headlessly against the real engine (LOG.md:
+// "one convincing tutorial cascade with Why?"). Each wave is ONE atomic
+// statement; evidence is stored in the graph.
+{
+  const { db, run } = freshDb();
+  seed(db, levelById('tutorial'));
+
+  const runWaves = () => {
+    const steps = [CLEAR_CASCADE, WAVE0, WAVE1, WAVE2, NORMALIZE_SEQ];
+    return steps.map((s) => run(s));
+  };
+  const errs = runWaves().map((e) => e.error).filter((x): x is string => x != null);
+  ok('cascade waves have no errors', errs.length === 0, errs.join('; '));
+
+  const tl = run(TIMELINE);
+  ok('TIMELINE has no error', tl.error === null, tl.error ?? '');
+  const incidents: Incident[] = tl.rows.map((r) => ({
+    wave: Number(r['wave']), seq: Number(r['seq']), id: String(r['id']),
+    kind: String(r['kind']), severity: Number(r['severity']),
+    text: String(r['text'] ?? ''), tbl: String(r['tbl'] ?? ''),
+    a: String(r['a'] ?? ''), b: String(r['b'] ?? ''),
+    involved: ((r['involved'] as (string | null)[]) ?? []).filter((x): x is string => x != null),
+  }));
+  ok('timeline has all 3 waves', [0, 1, 2].every((w) => incidents.some((i) => i.wave === w)),
+    JSON.stringify(incidents.map((i) => i.wave)));
+  ok('timeline ordered by wave,seq', incidents.every((i, idx) =>
+    idx === 0 || incidents[idx - 1]!.wave < i.wave ||
+    (incidents[idx - 1]!.wave === i.wave && incidents[idx - 1]!.seq <= i.seq)),
+    JSON.stringify(incidents.map((i) => [i.wave, i.seq])));
+  ok('numeric seq per wave', incidents.every((i) => Number.isInteger(i.seq) && i.seq >= 0));
+  ok('every incident stores evidence (a,b,tbl,kind)',
+    incidents.every((i) => i.a && i.b && i.tbl && i.kind), JSON.stringify(incidents));
+  ok('every wave-0 incident is a spark with 2 instigators',
+    incidents.filter((i) => i.wave === 0).every((i) => i.involved.length >= 2),
+    JSON.stringify(incidents.filter((i) => i.wave === 0).map((i) => i.involved)));
+
+  // Roles are stored on INVOLVES edges (renderer never guesses).
+  const roles = run(`MATCH (i:Incident)-[r:INVOLVES]->() RETURN DISTINCT r.role AS role ORDER BY role`);
+  ok('INVOLVES edges carry roles', roles.rows.length >= 2, JSON.stringify(roles.rows));
+
+  // Why-chain from a wave-0 root to a wave-2 spillover (if one exists).
+  const spill = incidents.find((i) => i.wave === 2);
+  if (spill) {
+    const why = run(CASCADE_WHY_CHAIN, { id: spill.id });
+    ok('WHY_CHAIN has no error', why.error === null, why.error ?? '');
+    const chain = (why.rows[0]?.['chain'] as string[] | undefined) ?? [];
+    ok('why-chain starts at a wave-0 root and ends at the spillover',
+      chain.length >= 2 && chain[chain.length - 1] === spill.id, JSON.stringify(chain));
+  } else {
+    ok('why-chain (no wave-2 incident in tutorial; skip)', true);
+  }
+
+  // Caption generation from evidence (pure, no guessing).
+  const nameOf = new Map(levelById('tutorial').guests.map((g) => [g.id, g.name]));
+  const caps = incidents.map((i) => incidentCaption(i, nameOf));
+  ok('captions are non-empty strings', caps.every((c) => c.length > 0));
+
+  // Determinism: clear + re-run produces an IDENTICAL timeline.
+  const first = JSON.stringify(run(TIMELINE).rows);
+  runWaves();
+  const second = JSON.stringify(run(TIMELINE).rows);
+  ok('cascade is deterministic for a given seating', first === second, 'timelines differ');
+
+  // CLEAR_CASCADE actually clears (re-runnable reception).
+  run(CLEAR_CASCADE);
+  const cleared = run(`MATCH (i:Incident) RETURN count(i) AS n`);
+  ok('CLEAR_CASCADE removes all incidents', (cleared.rows[0]?.['n'] as number) === 0);
+
+  // No duplicate guest nodes created (MATCH-first discipline).
+  const dupes = run(`MATCH (g:Guest) WITH g.id AS id, count(*) AS n WHERE n > 1 RETURN id`);
+  ok('cascade created no duplicate guests', dupes.rows.length === 0, JSON.stringify(dupes.rows));
   db.free();
 }
 
