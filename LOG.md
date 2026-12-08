@@ -7,6 +7,7 @@ Evolving document; the design doc (`DESIGN.md`) is the spec, this is the ledger.
 
 | Hash | Subject | What |
 | --- | --- | --- |
+| `966bb2f` | `docs: FRONTEND_HANDOFF.md — brief for external visual review` | Handoff note for other agents reviewing visuals ("too serious / not game-like"). |
 | `c49fd42` | `feat(theme): full wedding visual identity — 'The Ribbon Chart'` | Full visual identity milestone (see below). 63 headless + 39 browser tests green. |
 | `ecc957f` | `docs: visual identity + voice spec from Sol/Kimi consult; decisions D16-D18` | VISUAL_IDENTITY.md, resolved Q1-Q4, "Let It Burn" kept (user overrule). |
 | `2a3e1b7` | `docs: add GAMEPLAN.md — ambitious game design; defer submission polish` | Game plan (GAMEPLAN.md), deferred submission deliverables, bet build order. |
