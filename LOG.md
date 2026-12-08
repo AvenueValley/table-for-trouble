@@ -7,6 +7,7 @@ Evolving document; the design doc (`DESIGN.md`) is the spec, this is the ledger.
 
 | Hash | Subject | What |
 | --- | --- | --- |
+| `2cafb71` | `docs: verify contest rules from downloaded Devpost pages; record Playwright status` | Verified rules (DESIGN.md §10, LOG rules section, TODO deliverables, D10/D11). Doc-only. |
 | `41ac62b` | `feat: foundation — Relate WASM spike, schema, adapter, rules, stores, browser proof` | Initial commit: everything in "Completed work" below. All checks green. |
 
 *(The `commit` tool could not see the repo before the first commit existed; used `git` via bash. With a HEAD now present it should work — if not, keep using bash.)*
