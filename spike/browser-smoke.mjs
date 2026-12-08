@@ -46,7 +46,7 @@ try {
   );
 
   const status = await page.locator('#status').textContent();
-  log(/Relate is running/.test(status ?? ''), 'engine ready in worker', status ?? '');
+  log(/venue is ready|seating chart is ready/i.test(status ?? ''), 'engine ready in worker', status ?? '');
   log(/8\/8 seated|· 8 guests/.test(status ?? ''), 'status shows 8 guests', status ?? '');
 
   const seats = page.locator('g.seat[data-seat-id]');
@@ -58,6 +58,17 @@ try {
 
   const strings = page.locator('.string-layer .string');
   log(await strings.count() > 0, 'relationship strings drawn for seated guests', String(await strings.count()));
+
+  // ---- Visual identity (VISUAL_IDENTITY.md) ----
+  const mastheadTitle = await page.locator('#game-title').textContent();
+  log(mastheadTitle === 'Table for Trouble', 'masthead title', mastheadTitle ?? '');
+  log((await page.locator('#game-subtitle').textContent()) === 'Every place card has a past.', 'wedding subtitle');
+  log(await page.locator('.crest-mark').count() === 1, 'monogram crest in masthead');
+  log(await page.locator('#ribbon-legend-rows .legend-row').count() === 7, 'ribbon key shows all 7 relationships', String(await page.locator('#ribbon-legend-rows .legend-row').count()));
+  log(await page.locator('#trait-legend-rows .trait-legend-row').count() === 3, 'guest personality legend shows all 3 traits');
+  log(await page.locator('.trait-badge').count() === 3, 'trait seals render on place cards', String(await page.locator('.trait-badge').count()));
+  log(await page.evaluate(() => document.fonts.check('16px "TFT Serif"')), 'self-hosted TFT Serif font loads (no network)');
+  log(await page.locator('#linen').count() === 1, 'linen SVG pattern defined');
 
   // Stable DOM identity: mark a seat node, re-render via a score-only action
   // (select a guest), and assert the SAME node object is still in the DOM.
@@ -190,7 +201,7 @@ try {
   await page.waitForSelector('#results:not([hidden])', { timeout: 10000 });
   log(await page.locator('#results .stat').count() >= 4, 'results screen shows the morning-after stats');
   const dramaTxt = await page.locator('#results').textContent();
-  log(/Total drama/.test(dramaTxt ?? ''), 'results include total drama', (dramaTxt ?? '').slice(0, 80));
+  log(/Reception drama/.test(dramaTxt ?? ''), 'results include reception drama (kept separate from seating score)', (dramaTxt ?? '').slice(0, 90));
 
   // Back to seating re-enables seating (start button returns, spotlight clears).
   await page.click('#back-btn');

@@ -13,11 +13,16 @@ import { GameController, type ViewSnapshot, type EphemeralState } from './ui/con
 import { buildRoom, patchRoom, patchReception, nearestSeat, levelLabel, type RoomNodes } from './ui/render.js';
 import { incidentCaption, WAVE_LABELS } from './ui/cascade.js';
 import type { ReceptionView } from './ui/controller.js';
+import {
+  TITLE, SUBTITLE, HOW_TO_PLAY, ENGINE_LINE, LABELS, CONTROLS, STATUS,
+  SCORE_LABEL, DRAMA_LABEL, RESULTS,
+  RIBBON_ORDER, relationshipLabel, TRAIT_ORDER, traitName,
+} from './ui/copy.js';
 
 const LEVELS: { id: string; label: string; wedding: () => Wedding }[] = [
-  { id: 'tutorial', label: 'Tutorial (8)', wedding: () => levelById('tutorial') },
-  { id: 'mid', label: 'Mid (16)', wedding: () => generateWedding({ seed: 42, guestCount: 16, tableCount: 4, seatsPerTable: 4 }) },
-  { id: 'showpiece', label: 'Showpiece (40)', wedding: () => generateWedding({ seed: 7, guestCount: 40, tableCount: 8, seatsPerTable: 5, edgeDensity: 1.6 }) },
+  { id: 'tutorial', label: 'The Intimate Wedding · 8', wedding: () => levelById('tutorial') },
+  { id: 'mid', label: 'The Complicated Cousins · 16', wedding: () => generateWedding({ seed: 42, guestCount: 16, tableCount: 4, seatsPerTable: 4 }) },
+  { id: 'showpiece', label: 'The Society Wedding · 40', wedding: () => generateWedding({ seed: 7, guestCount: 40, tableCount: 8, seatsPerTable: 5, edgeDensity: 1.6 }) },
 ];
 void LEVEL_IDS;
 
@@ -46,6 +51,17 @@ const backBtn = $<HTMLButtonElement>('back-btn');
 const beatEl = $('beat');
 const whyPanel = $('why-panel');
 const resultsEl = $('results');
+// Legends + static masthead text (from copy.ts)
+const ribbonLegendRows = $('ribbon-legend-rows');
+const traitLegendRows = $('trait-legend-rows');
+const gameTitle = $('game-title');
+const gameSubtitle = $('game-subtitle');
+const lobbyHeading = $('lobby-heading');
+const notesHeading = $('notes-heading');
+const howToPlay = $('how-to-play');
+const levelPickerLabel = $('level-picker-label');
+const queriesSummary = $('queries-summary');
+const queriesIntro = $('queries-intro');
 
 let controller: GameController;
 let nodes: RoomNodes | null = null;
@@ -75,11 +91,11 @@ function render(view: ViewSnapshot, ui: EphemeralState): void {
   renderReception(view);
   roomTitle.textContent = levelLabel(view.level);
   selectionHint.textContent = ui.selectedGuest
-    ? `${nameOf.get(ui.selectedGuest) ?? ui.selectedGuest} selected — click a seat (Esc to cancel).`
+    ? `Seating ${nameOf.get(ui.selectedGuest) ?? ui.selectedGuest}. Choose an open seat.`
     : '';
   status.textContent = view.error
-    ? `Error: ${view.error}`
-    : `Relate is running in a worker · ${levelLabel(view.level)} · ${view.seated.length}/${view.guests.length} seated`;
+    ? `${STATUS.genericError} (${view.error})`
+    : `The venue is ready · ${levelLabel(view.level)} · ${view.seated.length}/${view.guests.length} seated`;
   status.dataset.state = view.error ? 'error' : 'ready';
   status.classList.toggle('busy', view.busy);
   raw.textContent = JSON.stringify(view.room.tables, null, 2);
@@ -106,22 +122,23 @@ function renderLobby(view: ViewSnapshot, ui: EphemeralState): void {
     if (g.traits.length) {
       const tr = document.createElement('span');
       tr.className = 'chip-traits';
-      tr.textContent = g.traits.join(', ');
+      tr.textContent = g.traits.map(traitName).join(', ');
       chip.appendChild(tr);
     }
+    chip.setAttribute('aria-label', `${g.name}${g.traits.length ? ' · ' + g.traits.map(traitName).join(', ') : ''}`);
     lobbyEl.appendChild(chip);
   }
 }
 
 function renderScore(view: ViewSnapshot): void {
   const t = view.score.total;
-  scoreEl.textContent = `Score ${t >= 0 ? '+' : ''}${t}`;
+  scoreEl.textContent = `${SCORE_LABEL} ${t >= 0 ? '+' : ''}${t}`;
   scoreEl.className = `score-badge ${t < 0 ? 'neg' : t > 0 ? 'pos' : ''}`;
   sparksEl.textContent = '';
   if (view.sparks.length === 0) {
     const e = document.createElement('div');
     e.className = 'empty';
-    e.textContent = 'No sparks yet — seat some guests.';
+    e.textContent = STATUS.noNotes;
     sparksEl.appendChild(e);
   }
   for (const s of view.sparks) {
@@ -132,7 +149,11 @@ function renderScore(view: ViewSnapshot): void {
   }
   const total = document.createElement('div');
   total.className = 'score-line';
-  total.innerHTML = `<span>Total from adjacency</span><strong>${t >= 0 ? '+' : ''}${t}</strong>`;
+  const lbl = document.createElement('span');
+  lbl.textContent = 'Total from adjacency';
+  const val = document.createElement('strong');
+  val.textContent = `${t >= 0 ? '+' : ''}${t}`;
+  total.append(lbl, val);
   sparksEl.appendChild(total);
 }
 
@@ -151,6 +172,71 @@ function renderQueries(view: ViewSnapshot): void {
 }
 
 // ---------------------------------------------------------------------------
+// Static copy + legends (built once at boot; all player-facing text in copy.ts)
+// ---------------------------------------------------------------------------
+function applyStaticCopy(): void {
+  gameTitle.textContent = TITLE;
+  gameSubtitle.textContent = SUBTITLE;
+  howToPlay.textContent = HOW_TO_PLAY;
+  levelPickerLabel.textContent = LABELS.chooseWedding;
+  notesHeading.textContent = LABELS.notesHeading;
+  queriesSummary.textContent = LABELS.behindChart;
+  queriesIntro.textContent = `${LABELS.behindChartIntro} ${ENGINE_LINE}`;
+  // Lobby heading keeps its count pill; set only the text node.
+  lobbyHeading.firstChild!.textContent = `${LABELS.lobbyHeading} `;
+  ribbonLegendRows.parentElement!.querySelector('h3')!.textContent = LABELS.ribbonKey;
+  traitLegendRows.parentElement!.querySelector('h3')!.textContent = LABELS.traitLegend;
+  // Control labels.
+  startBtn.textContent = CONTROLS.start;
+  stepBtn.textContent = CONTROLS.next;
+  skipBtn.textContent = CONTROLS.skip;
+  whyBtn.textContent = CONTROLS.why;
+  backBtn.textContent = CONTROLS.back;
+  buildLegends();
+}
+
+/** Ribbon key = visible SVG samples repeating each relationship's encoding. */
+function buildLegends(): void {
+  ribbonLegendRows.textContent = '';
+  for (const kind of RIBBON_ORDER) {
+    const row = document.createElement('div');
+    row.className = 'legend-row';
+    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    svg.setAttribute('viewBox', '0 0 34 10');
+    const line = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+    line.setAttribute('x1', '1'); line.setAttribute('y1', '5');
+    line.setAttribute('x2', '33'); line.setAttribute('y2', '5');
+    line.setAttribute('class', `string string-${kind.toLowerCase()}`);
+    line.setAttribute('style', 'opacity:1');
+    svg.appendChild(line);
+    const lk = document.createElement('span');
+    lk.className = 'lk';
+    lk.textContent = relationshipLabel(kind);
+    row.append(svg, lk);
+    ribbonLegendRows.appendChild(row);
+  }
+  traitLegendRows.textContent = '';
+  for (const trait of TRAIT_ORDER) {
+    const row = document.createElement('div');
+    row.className = 'trait-legend-row';
+    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    svg.setAttribute('viewBox', '0 0 12 12');
+    const use = document.createElementNS('http://www.w3.org/2000/svg', 'use');
+    use.setAttribute('href', `#seal-${trait === 'peacemaker' ? 'dove' : trait === 'gossip' ? 'grapevine' : 'tempest'}`);
+    use.setAttribute('width', '12'); use.setAttribute('height', '12');
+    svg.appendChild(use);
+    const name = document.createElement('span');
+    name.textContent = traitName(trait);
+    // Mechanic text hidden until traits are wired into the waves (honesty gate).
+    const tm = document.createElement('span');
+    tm.className = 'tm';
+    tm.textContent = ''; // populated only once TRAITS[trait].mechanic is implemented
+    row.append(svg, name, tm);
+    traitLegendRows.appendChild(row);
+  }
+}
+
+// ---------------------------------------------------------------------------
 // Reception render (patched panels; the SVG room is never rebuilt)
 // ---------------------------------------------------------------------------
 function renderReception(view: ViewSnapshot): void {
@@ -165,19 +251,24 @@ function renderReception(view: ViewSnapshot): void {
   stepBtn.disabled = !inReception;
   skipBtn.disabled = !inReception;
   whyBtn.disabled = !inReception;
-  playPauseBtn.textContent = r.playing ? 'Pause' : 'Play';
+  playPauseBtn.textContent = r.playing ? CONTROLS.pause : CONTROLS.play;
   playPauseBtn.disabled = !inReception;
   backBtn.hidden = r.phase === 'seating';
 
-  // Seating is frozen during the reception/results.
+  // Seating is frozen during the reception/results (pointer + keyboard).
   lobbyEl.classList.toggle('frozen', r.phase !== 'seating');
   board.classList.toggle('frozen', r.phase !== 'seating');
 
-  // Beat caption (one incident at a time).
+  // Beat caption (one incident at a time). Mechanical facts stay on their own
+  // line so "Seating score" and "Reception drama" never get conflated.
   beatEl.textContent = '';
+  const prevIncidentId = beatEl.dataset.incidentId ?? '';
+  const currentId = r.active?.id ?? '';
+  beatEl.dataset.incidentId = currentId;
   if (r.active) {
     const card = document.createElement('div');
     card.className = 'beat-card';
+    if (currentId !== prevIncidentId) card.classList.add('is-new'); // reduced-motion gated
     const label = document.createElement('div');
     label.className = 'wave-label';
     label.textContent = WAVE_LABELS[r.active.wave] ?? `Wave ${r.active.wave}`;
@@ -186,32 +277,25 @@ function renderReception(view: ViewSnapshot): void {
     caption.textContent = incidentCaption(r.active, nameOf);
     const count = document.createElement('div');
     count.className = 'beat-count';
-    count.textContent = `Incident ${r.cursor + 1} of ${r.timeline.length} · severity ${r.active.severity} · ${r.active.tbl}`;
+    count.textContent = `+${r.active.severity} ${DRAMA_LABEL.toLowerCase()} · Incident ${r.cursor + 1} of ${r.timeline.length} · ${r.active.tbl}`;
     card.append(label, caption, count);
     beatEl.appendChild(card);
   } else if (inReception) {
-    const hint = document.createElement('p');
-    hint.className = 'beat-hint';
-    hint.textContent = 'The reception is underway…';
-    beatEl.appendChild(hint);
+    beatEl.appendChild(hintP(STATUS.receptionUnderway));
   } else if (r.phase === 'seating') {
-    const hint = document.createElement('p');
-    hint.className = 'beat-hint';
-    hint.textContent = 'Arrange the guests, then press Start the reception to see what your seating causes.';
-    beatEl.appendChild(hint);
+    beatEl.appendChild(hintP(STATUS.idleReception));
   } else {
-    const hint = document.createElement('p');
-    hint.className = 'beat-hint';
-    hint.textContent = 'Scroll up to see who sat where, or go back to rearrange.';
-    beatEl.appendChild(hint);
+    beatEl.appendChild(hintP(STATUS.afterReplay));
   }
 
-  // "Why did this happen?" chain.
+  // "The paper trail" causal chain.
   if (r.why) {
     whyPanel.hidden = false;
     whyPanel.textContent = '';
     const title = document.createElement('div');
-    title.innerHTML = '<strong>Why did this happen?</strong> The causal chain, read from the graph:';
+    const strong = document.createElement('strong');
+    strong.textContent = LABELS.paperTrail;
+    title.append(strong, document.createTextNode(' — the causal chain, read from the graph:'));
     const chain = document.createElement('div');
     chain.className = 'why-chain';
     r.why.chain.forEach((id, idx) => {
@@ -232,23 +316,33 @@ function renderReception(view: ViewSnapshot): void {
     whyPanel.textContent = '';
   }
 
-  // Results ("the morning after").
+  // Results: "The Place Card Post" newspaper.
   if (inResults) {
     resultsEl.hidden = false;
     resultsEl.textContent = '';
-    const h = document.createElement('h3');
-    h.textContent = 'The morning after';
+    const masthead = document.createElement('div');
+    masthead.className = 'masthead';
+    const paper = document.createElement('p');
+    paper.className = 'paper';
+    paper.textContent = RESULTS.masthead;
+    const edition = document.createElement('div');
+    edition.className = 'edition';
+    edition.textContent = RESULTS.edition;
+    const deck = document.createElement('div');
+    deck.className = 'deck';
+    deck.textContent = RESULTS.deck;
+    masthead.append(paper, edition, deck);
     const grid = document.createElement('div');
     grid.className = 'result-grid';
     const waves = new Map<number, number>();
     for (const i of r.timeline) waves.set(i.wave, (waves.get(i.wave) ?? 0) + 1);
     const stats: { label: string; value: string }[] = [
-      { label: 'Incidents', value: String(r.timeline.length) },
-      { label: 'Total drama', value: String(r.dramaTotal) },
-      { label: 'Sparks', value: String(waves.get(0) ?? 0) },
-      { label: 'Sides taken', value: String(waves.get(1) ?? 0) },
-      { label: 'Spillovers', value: String(waves.get(2) ?? 0) },
-      { label: 'Seating score', value: `${view.score.total >= 0 ? '+' : ''}${view.score.total}` },
+      { label: RESULTS.incidents, value: String(r.timeline.length) },
+      { label: RESULTS.drama, value: String(r.dramaTotal) },
+      { label: `${WAVE_LABELS[0]} · ${waves.get(0) ?? 0}`, value: String(waves.get(0) ?? 0) },
+      { label: `${WAVE_LABELS[1]} · ${waves.get(1) ?? 0}`, value: String(waves.get(1) ?? 0) },
+      { label: `${WAVE_LABELS[2]} · ${waves.get(2) ?? 0}`, value: String(waves.get(2) ?? 0) },
+      { label: RESULTS.seatingScore, value: `${view.score.total >= 0 ? '+' : ''}${view.score.total}` },
     ];
     for (const s of stats) {
       const wrap = document.createElement('div');
@@ -260,12 +354,22 @@ function renderReception(view: ViewSnapshot): void {
       wrap.append(strong, lbl);
       grid.appendChild(wrap);
     }
-    resultsEl.append(h, grid);
+    const help = document.createElement('div');
+    help.className = 'help';
+    help.textContent = RESULTS.help;
+    resultsEl.append(masthead, grid, help);
   } else {
     resultsEl.hidden = true;
     resultsEl.textContent = '';
   }
   receptionEl.classList.toggle('active', r.phase !== 'seating');
+}
+
+function hintP(text: string): HTMLParagraphElement {
+  const p = document.createElement('p');
+  p.className = 'beat-hint';
+  p.textContent = text;
+  return p;
 }
 
 function initials(name: string): string {
@@ -466,6 +570,10 @@ whyPanel.addEventListener('click', () => controller.clearWhy());
 // Boot
 // ---------------------------------------------------------------------------
 async function main(): Promise<void> {
+  applyStaticCopy();
+  // Default goal mode (calm); the "Let It Burn" toggle will set
+  // data-goal="let-it-burn" (VISUAL_IDENTITY.md mode shift).
+  document.documentElement.dataset.goal = 'happily-ever-after';
   const wedding = LEVELS[0]!.wedding();
   // Seeding is owned by GameController.load() (single source). The worker is
   // opened empty; passing seed here too would double-seed the graph.
@@ -475,7 +583,7 @@ async function main(): Promise<void> {
   try {
     await engine.ready;
   } catch (e) {
-    status.textContent = `Engine error: ${(e as Error).message}`;
+    status.textContent = `${STATUS.engineError} (${(e as Error).message})`;
     status.dataset.state = 'error';
     return;
   }
@@ -484,6 +592,6 @@ async function main(): Promise<void> {
 }
 
 main().catch((e) => {
-  status.textContent = `Error: ${(e as Error).message}`;
+  status.textContent = `${STATUS.genericError} (${(e as Error).message})`;
   status.dataset.state = 'error';
 });

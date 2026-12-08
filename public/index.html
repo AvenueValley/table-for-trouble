@@ -4,68 +4,82 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Table for Trouble</title>
-    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='13' fill='%237c5cbf'/%3E%3C/svg%3E" />
+    <!-- Wax-seal favicon: interlocking rings, drawn inline (no external asset). -->
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='14' fill='%23183F39'/%3E%3Ccircle cx='16' cy='16' r='10' fill='none' stroke='%23D8BC78' stroke-width='1.5'/%3E%3Ccircle cx='12.5' cy='16' r='4' fill='none' stroke='%23D8BC78' stroke-width='1.5'/%3E%3Ccircle cx='19.5' cy='16' r='4' fill='none' stroke='%23D8BC78' stroke-width='1.5'/%3E%3C/svg%3E" />
     <link rel="stylesheet" href="./style.css" />
   </head>
   <body>
     <header class="topbar">
-      <div>
-        <h1>Table for Trouble</h1>
-        <p class="subtitle">A wedding-seating puzzle played on Relate. The graph is the game state.</p>
+      <div class="crest">
+        <span class="crest-mark" aria-hidden="true">T&#8901;T</span>
+        <div>
+          <h1 id="game-title">Table for Trouble</h1>
+          <p class="subtitle" id="game-subtitle">Every place card has a past.</p>
+        </div>
       </div>
       <div class="level-picker">
-        <label for="level-select">Wedding</label>
+        <label for="level-select" id="level-picker-label">Choose a wedding</label>
         <select id="level-select"></select>
       </div>
     </header>
 
     <main>
-      <div id="status" class="status" aria-live="polite">Loading the engine…</div>
+      <div id="status" class="status" aria-live="polite">Unfolding the seating chart…</div>
 
       <div class="game-grid">
         <section class="panel lobby-panel" aria-label="Guest lobby">
-          <h2>Guest lobby <span id="lobby-count" class="pill"></span></h2>
-          <p class="hint">Tap a guest, then tap a seat — or drag a guest onto a seat.</p>
+          <h2 id="lobby-heading">Awaiting seats <span id="lobby-count" class="pill"></span></h2>
+          <p class="hint" id="how-to-play">Pick a guest, then a seat — or drag their place card. Follow the ribbons to see who has history.</p>
           <div id="lobby" class="lobby"></div>
+          <div class="legend" id="trait-legend">
+            <h3>Guest personalities</h3>
+            <div id="trait-legend-rows"></div>
+          </div>
         </section>
 
-        <section class="panel room-panel" aria-label="Seating plan">
+        <section class="panel room-panel" aria-label="The seating chart">
           <div class="room-head">
-            <h2 id="room-title">The room</h2>
+            <h2 id="room-title">The seating chart</h2>
             <div id="total-score" class="score-badge">—</div>
           </div>
           <div id="board" class="board"></div>
           <div id="selection-hint" class="selection-hint"></div>
         </section>
 
-        <section class="panel side-panel" aria-label="Live score">
-          <h2>Live sparks</h2>
+        <section class="panel side-panel" aria-label="Planner's notes">
+          <h2 id="notes-heading">Planner's notes</h2>
           <div id="sparks" class="sparks"></div>
-          <details class="drawer" id="queries-drawer">
-            <summary>Queries behind the score</summary>
-            <div id="queries"></div>
-          </details>
+          <div class="legend" id="ribbon-legend">
+            <h3>Read the ribbons</h3>
+            <div id="ribbon-legend-rows"></div>
+          </div>
         </section>
       </div>
 
-      <!-- Reception: the game's payoff. A step-through cascade with a caption,
-           playback controls, a "why" chain, and a morning-after result. -->
+      <!-- Reception: the game's payoff. -->
       <section id="reception" class="panel reception" aria-label="The reception">
         <div class="reception-head">
-          <button id="start-reception" class="btn primary" type="button">Start the reception</button>
+          <button id="start-reception" class="btn primary" type="button">Begin the reception</button>
           <div id="reception-controls" class="reception-controls" hidden>
             <button id="play-pause" class="btn" type="button">Play</button>
-            <button id="step-btn" class="btn" type="button">Next ›</button>
-            <button id="skip-btn" class="btn" type="button">Skip to results ››</button>
-            <button id="why-btn" class="btn" type="button">Why?</button>
-            <button id="back-btn" class="btn" type="button">← Back to seating</button>
+            <button id="step-btn" class="btn" type="button">Next incident ›</button>
+            <button id="skip-btn" class="btn" type="button">Read the morning after ››</button>
+            <button id="why-btn" class="btn" type="button">Trace this incident</button>
+            <button id="back-btn" class="btn" type="button">← Adjust the place cards</button>
           </div>
         </div>
-        <div id="beat" class="beat">
-          <p class="beat-hint">Arrange the guests, then press <strong>Start the reception</strong> to see what your seating causes.</p>
-        </div>
+        <div id="beat" class="beat"></div>
         <div id="why-panel" class="why-panel" hidden></div>
         <div id="results" class="results" hidden></div>
+      </section>
+
+      <!-- Full-width query drawer: "Behind the chart", below the play surface. -->
+      <section class="panel engine-room" aria-label="Behind the chart">
+        <details id="queries-drawer">
+          <summary id="queries-summary">Behind the chart · Cypher &amp; timings</summary>
+          <p class="intro" id="queries-intro">The Cypher queries Relate runs for this seating chart. The seating chart and its social history are one graph. Powered by Relate.</p>
+          <div id="queries"></div>
+        </details>
       </section>
     </main>
 

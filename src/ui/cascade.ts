@@ -109,33 +109,46 @@ export interface Incident {
   involved: string[];
 }
 
-export const WAVE_LABELS: Record<number, string> = {
-  0: 'Sparks fly',
-  1: 'Taking sides',
-  2: 'It spreads',
-};
+// Wave labels live in copy.ts (single source of truth for player-facing text).
+export { WAVE_LABELS } from './copy.js';
 
-const KIND_PHRASE: Record<string, string> = {
-  FEUDS_WITH: 'an old feud',
-  EX_OF: 'a awkward history',
-  OWES: 'an unpaid debt',
-  CRUSH_ON: 'a hopeless crush',
-};
-
-/** Build a legible one-line caption from incident evidence (never guess). */
+/**
+ * Build a legible, in-voice one-line caption from incident EVIDENCE stored in
+ * the graph (never invent allies/traits). Voice: a discreet society columnist.
+ * Templates are keyed by incident kind/wave; mechanical facts (+N drama, count)
+ * are kept in a separate line by the UI (VISUAL_IDENTITY.md, Sol + Kimi).
+ */
 export function incidentCaption(inc: Incident, nameOf: Map<string, string>): string {
   const an = nameOf.get(inc.a) ?? inc.a;
   const bn = nameOf.get(inc.b) ?? inc.b;
-  switch (inc.wave) {
-    case 0: {
-      const phrase = KIND_PHRASE[inc.kind] ?? inc.kind.toLowerCase().replace(/_/g, ' ');
-      return `${an} and ${bn} are side by side — ${phrase} at ${inc.tbl}.`;
+  const table = tableLabel(inc.tbl);
+  if (inc.wave === 0) {
+    switch (inc.kind) {
+      case 'FEUDS_WITH':
+        return `At ${table}, ${an} and ${bn} turned one careful hello into a very long silence.`;
+      case 'EX_OF':
+        return `${an} and ${bn} shared a table, a bread basket, and absolutely no eye contact.`;
+      case 'OWES':
+        return `At ${table}, ${an} found ${bn} precisely the person they had hoped to avoid.`;
+      default:
+        return `At ${table}, ${an} and ${bn} have been seated side by side. A remarkably formal hello follows.`;
     }
-    case 1:
-      return `${an} takes ${bn}'s side, and the drama grows.`;
-    case 2:
-      return `The trouble reaches ${inc.tbl}: ${an} gets pulled in.`;
-    default:
-      return inc.text;
   }
+  if (inc.wave === 1) {
+    // Only name an ally if the stored evidence (b) identifies one; otherwise
+    // "takes notice" (Sol's honesty rule — don't guess from participant lists).
+    return inc.b
+      ? `Word of the trouble at ${table} reached ${an}, who took ${bn}'s side.`
+      : `Word of the trouble at ${table} reached ${an}, who took notice.`;
+  }
+  if (inc.wave === 2) {
+    return `By dessert, the seating at ${table} was still the subject of conversation.`;
+  }
+  return inc.text;
+}
+
+/** Humanize a stored table id (t1 -> "Table 1") for player-facing captions. */
+function tableLabel(id: string): string {
+  const m = /^t(\d+)$/.exec(id);
+  return m ? `Table ${m[1]}` : id;
 }
