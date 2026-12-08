@@ -1,0 +1,157 @@
+// Headless test suite. Runs against the REAL Relate 1.5.0 WASM engine in Node.
+// No browser, no bundler, no mocks. `make test` runs this.
+//
+// The engine is loaded from bytes with initSync (Node has no file: fetch), the
+// same way spike/wasm-spike.mjs does.
+
+import init, { RelateDb } from '@relate/relate-wasm';
+import { readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import type { Envelope } from '../src/schema.js';
+import { seedStatements, VERIFY_SEED, MOVE_GUEST } from '../src/db/seed.js';
+import { SCORING_RULES, WHY_CHAIN } from '../src/rules.js';
+import { levelById } from '../src/levels.js';
+import { generateWedding } from '../src/gen.js';
+
+// __dirname is <root>/build/tests, so climb two to reach the project root.
+const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
+await init({ module_or_path: readFileSync(join(root, 'node_modules/@relate/relate-wasm/relate_bg.wasm')) });
+
+let passed = 0;
+let failed = 0;
+const results: string[] = [];
+
+function ok(name: string, cond: boolean, detail = ''): void {
+  if (cond) { passed++; results.push(`  ok   ${name}`); }
+  else { failed++; results.push(`  FAIL ${name}${detail ? ' — ' + detail : ''}`); }
+}
+
+function freshDb(): { db: RelateDb; run: (s: string, p?: Record<string, unknown>) => Envelope } {
+  const db = new RelateDb();
+  const run = (s: string, p?: Record<string, unknown>): Envelope =>
+    JSON.parse(db.execute(s, p && Object.keys(p).length ? JSON.stringify(p) : null)) as Envelope;
+  return { db, run };
+}
+
+function seed(db: ReturnType<typeof freshDb>['db'], wedding: ReturnType<typeof levelById>): Envelope[] {
+  const out: Envelope[] = [];
+  for (const s of seedStatements(wedding)) {
+    out.push(JSON.parse(db.execute(s.statement, JSON.stringify(s.params))) as Envelope);
+  }
+  return out;
+}
+
+// --- 1. Seed applies cleanly, atomically, with no duplicate ids -------------
+{
+  const { db, run } = freshDb();
+  const w = levelById('tutorial');
+  const envs = seed(db, w);
+  ok('tutorial seed: no statement errors', envs.every((e) => e.error === null),
+    envs.filter((e) => e.error).map((e) => e.error!).join('; '));
+  const verify = run(VERIFY_SEED);
+  const counts: Record<string, number> = {};
+  for (const r of verify.rows) counts[String(r['label'])] = Number(r['n']);
+  ok('seed creates 8 guests', counts['Guest'] === 8, JSON.stringify(counts));
+  ok('seed creates 8 seats', counts['Seat'] === 8, JSON.stringify(counts));
+  ok('seed creates 2 tables', counts['Table'] === 2, JSON.stringify(counts));
+  const dupes = run(`MATCH (g:Guest) WITH g.id AS id, count(*) AS n WHERE n > 1 RETURN id, n`);
+  ok('no duplicate guest ids (CREATE-map trap)', dupes.rows.length === 0, JSON.stringify(dupes.rows));
+  db.free();
+}
+
+// --- 2. Every scoring rule runs without error ------------------------------
+{
+  const { db, run } = freshDb();
+  seed(db, levelById('tutorial'));
+  for (const rule of SCORING_RULES) {
+    const env = run(rule.statement, rule.params);
+    ok(`rule ${rule.id} executes`, env.error === null, env.error ?? '');
+    // Every rule that matched must return the columns its caption needs.
+    if (env.rows.length > 0) {
+      ok(`rule ${rule.id} returns 'a'`, env.columns.includes('a') || env.columns.includes('admirer'),
+        JSON.stringify(env.columns));
+    }
+  }
+  db.free();
+}
+
+// --- 3. Specific planted traps in the tutorial -----------------------------
+{
+  const { db, run } = freshDb();
+  seed(db, levelById('tutorial'));
+  const feud = run(`MATCH (a:Guest)-[:SITS_IN]->(sa:Seat)-[:AT]->(t:Table)
+MATCH (b:Guest)-[:SITS_IN]->(sb:Seat)-[:AT]->(t)
+MATCH (sa)-[:NEXT_TO]-(sb) WHERE a.id < b.id
+MATCH (a)-[:FEUDS_WITH]-(b) RETURN a.id AS a, b.id AS b`);
+  ok('planted feud-adjacent spark detected', feud.rows.length === 1, JSON.stringify(feud.rows));
+  db.free();
+}
+
+// --- 4. Move a guest (OPTIONAL MATCH + DELETE + CREATE) --------------------
+{
+  const { db, run } = freshDb();
+  seed(db, levelById('tutorial'));
+  const move = run(MOVE_GUEST, { guest: 'g1', seat: 's5' });
+  ok('move guest has no error', move.error === null, move.error ?? '');
+  const check = run(`MATCH (g:Guest {id:'g1'})-[:SITS_IN]->(s:Seat) RETURN s.id AS seat`);
+  ok('move lands in target seat', check.rows[0]?.['seat'] === 's5', JSON.stringify(check.rows));
+  const count = run(`MATCH (g:Guest {id:'g1'})-[:SITS_IN]->() RETURN count(*) AS n`);
+  ok('move leaves exactly one SITS_IN edge', (count.rows[0]?.['n'] as number) === 1, JSON.stringify(count.rows));
+  // Moving an unseated guest must also work (OPTIONAL MATCH handles it).
+  run(`MATCH (g:Guest {id:'g2'})-[r:SITS_IN]->() DELETE r`);
+  const unseated = run(MOVE_GUEST, { guest: 'g2', seat: 's6' });
+  ok('move an unseated guest works', unseated.error === null, unseated.error ?? '');
+  db.free();
+}
+
+// --- 5. Why-chains (variable-length TRIGGERED) -----------------------------
+{
+  const { db, run } = freshDb();
+  seed(db, levelById('tutorial'));
+  // Build an incident chain in ONE atomic statement (MATCH-first for INVOLVES).
+  const create = run(`CREATE (i0:Incident {id:'i0', wave:0, severity:2}),
+       (i1:Incident {id:'i1', wave:1, severity:3}),
+       (i2:Incident {id:'i2', wave:2, severity:4}),
+       (i0)-[:TRIGGERED]->(i1), (i1)-[:TRIGGERED]->(i2)
+WITH i0
+MATCH (g:Guest {id:'g1'}) CREATE (i0)-[:INVOLVES]->(g)`);
+  ok('atomic incident wave has no error', create.error === null, create.error ?? '');
+  const guestsAfter = run(`MATCH (g:Guest {id:'g1'}) RETURN count(g) AS n`);
+  ok('MATCH-first INVOLVES made no duplicate guest', (guestsAfter.rows[0]?.['n'] as number) === 1,
+    JSON.stringify(guestsAfter.rows));
+  const why = run(WHY_CHAIN, { id: 'i2' });
+  ok('why-chain returns i0,i1,i2', JSON.stringify(why.rows[0]?.['chain']) === JSON.stringify(['i0', 'i1', 'i2']),
+    JSON.stringify(why.rows));
+  db.free();
+}
+
+// --- 6. Determinism of the generator ---------------------------------------
+{
+  const a = generateWedding({ seed: 99, guestCount: 16, tableCount: 4, seatsPerTable: 4 });
+  const b = generateWedding({ seed: 99, guestCount: 16, tableCount: 4, seatsPerTable: 4 });
+  ok('generator is deterministic for a seed', JSON.stringify(a) === JSON.stringify(b));
+  const c = generateWedding({ seed: 100, guestCount: 16, tableCount: 4, seatsPerTable: 4 });
+  ok('different seed yields different wedding', JSON.stringify(a) !== JSON.stringify(c));
+  // A generated 40-guest wedding seeds cleanly and has no duplicate ids.
+  const big = generateWedding({ seed: 7, guestCount: 40, tableCount: 8, seatsPerTable: 5 });
+  const { db, run } = freshDb();
+  const envs = seed(db, big);
+  ok('40-guest generated wedding seeds cleanly', envs.every((e) => e.error === null),
+    envs.filter((e) => e.error).map((e) => e.error!).join('; '));
+  const dupes = run(`MATCH (g:Guest) WITH g.id AS id, count(*) AS n WHERE n > 1 RETURN id`);
+  ok('40-guest wedding has no duplicate ids', dupes.rows.length === 0);
+  db.free();
+}
+
+// --- 7. No transaction API (documented constraint) -------------------------
+{
+  const { db, run } = freshDb();
+  const begin = run('BEGIN');
+  ok('BEGIN is a syntax error (no tx API)', begin.error !== null, String(begin.error));
+  db.free();
+}
+
+console.log(results.join('\n'));
+console.log(`\n${passed} passed, ${failed} failed`);
+if (failed > 0) process.exit(1);

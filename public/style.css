@@ -1,0 +1,13 @@
+:root { font-family: system-ui, sans-serif; color-scheme: light dark; }
+body { margin: 0; padding: 1.5rem; max-width: 980px; margin-inline: auto; }
+header h1 { margin: 0; }
+header p { color: #888; margin-top: .3rem; }
+#status { padding: .6rem 1rem; border-radius: .5rem; background: #eee2; margin: 1rem 0; }
+#board svg { width: 100%; height: auto; border: 1px solid #8884; border-radius: .5rem; }
+#score { margin: 1rem 0; font-size: 1.1rem; }
+.rule { padding: .2rem .4rem; }
+.rule.neg { color: #c33; }
+.rule.pos { color: #2a2; }
+#queries details { margin: .3rem 0; }
+#queries pre { background: #0001; padding: .5rem; overflow-x: auto; }
+#raw { display: none; }

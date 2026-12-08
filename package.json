@@ -1,0 +1,23 @@
+{
+  "name": "table-for-trouble",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "A wedding-seating puzzle played on Relate, an embedded graph database. The graph is the game state.",
+  "scripts": {
+    "build": "make build",
+    "dev": "make dev",
+    "test": "make test",
+    "lint": "make lint",
+    "clean": "make clean"
+  },
+  "dependencies": {
+    "@relate/relate-wasm": "1.5.0"
+  },
+  "devDependencies": {
+    "@relate/relate": "1.5.0",
+    "@types/node": "^24.0.0",
+    "oxlint": "^1.97.0",
+    "typescript": "^7.0.0"
+  }
+}
