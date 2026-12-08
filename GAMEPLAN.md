@@ -176,16 +176,47 @@ LLM-generated bios/gossip beyond templates; a backend/server; a bundler; a
 framework; OPFS as a requirement; the model-only fallback game "Talk Me
 Through It"; anything requiring an API key.
 
-## Open questions for the user
+## Resolved decisions (user + Sol/Kimi consult, Dec 8)
 
-1. Should the hint/auto-seat *show its Cypher* (teaching tool, more impressive,
-   slightly more work) or just act (simpler)? Recommended: show it.
-2. Goal framing: "keep drama ≤ N" (minimise) vs "arrange for maximum drama"
-   (a comedy sandbox where chaos is the point)? The comedy angle is more
-   distinctive but weakens the "usefulness" story. Recommended: minimise
-   drama as the real goal, with a "let it burn" toggle for fun.
-3. Traits: do we expose them as visible place-card badges so players can plan
-   around them, or keep them as hidden flavour revealed in the cascade?
-   Recommended: visible badges — hidden information makes a puzzle feel unfair.
-4. How much wedding theming before tomorrow — enough for the video, or a full
-   visual identity? Recommended: enough for the video; polish can continue.
+1. **Hint shows its Cypher** — the "Ask the planner" swap suggestion is an
+   inspectable query sharing the score's brain. (User: "Cypher hint sounds good.")
+2. **Goal framing: MINIMISE drama is the sensible default**, plus a comedy
+   "maximise drama" mode. (User: "Fun idea! Minimize should be the sensible
+   default, but 'let it burn' is worth including.") Modes: default
+   **"Happily Ever After"**, comedy **"Let It Burn"**. Consultants suggested a
+   tamer comedy name on violence-adjacency grounds; **user overruled** — "let it
+   burn" stays, with the rule that it is a clear METAPHOR and we depict NO
+   fire/violence. See `VISUAL_IDENTITY.md`.
+3. **Traits VISIBLE as place-card seals/badges** (user agreed visible). Design
+   critiqued by both consultants: NOT 8px heraldic pips (too small at 40
+   guests) but 12px silhouettes + written names, icon+hue never color-alone.
+   See `VISUAL_IDENTITY.md` § Trait badges.
+4. **FULL visual identity** (user: "Full visual identity"). Complete art
+   direction + microcopy from Sol + Kimi is in `VISUAL_IDENTITY.md`: "The
+   Ribbon Chart" — linen seating chart, place cards + wax seals, embroidered
+   ribbons as the social graph, evergreen/gold/mulberry palette, The Place Card
+   Post results newspaper, two-day cut order.
+
+**Judges' material (user is undecided video vs screenshots + playable demo):**
+both consultants independently recommended **working demo link + screenshots
+FIRST, add a short ~75–90s video only after that path is reliable** (Relate's
+query inspection is the differentiator and judges can verify it themselves).
+Consolidated 6-frame screenshot set in `VISUAL_IDENTITY.md`. Not yet a final
+decision from the user — leave the option open, but bias toward demo-first.
+
+## Open questions for the user (remaining)
+
+1. Final call on **video vs demo+screenshots** — leaning demo-first per both
+   consultants, with a short video if time permits and the rules allow both.
+2. Palette: I picked **Kimi's evergreen/gold/mulberry** over Sol's
+   "stationery & brass" (both are in `VISUAL_IDENTITY.md`). Easy to swap if you
+   prefer the brass/ink look.
+3. Typography: I picked **self-hosting Source Serif 4** (OFL, committed, no
+   network) over Sol's "use installed-font stacks only". Confirm that committing
+   two WOFF2 files is acceptable.
+
+**Voice principle (user, Dec 8):** *metaphors for human verbal conflict are fine
+as long as it's clear they are metaphors.* "Let It Burn", "sparks", "icy toasts",
+"the room froze" are fine as language; what's off-limits is depicting
+violence/fire or a literal threat. The contest rule bars violent CONTENT, not
+figurative speech. This is the standing rule for all microcopy.
