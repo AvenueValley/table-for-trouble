@@ -245,6 +245,8 @@ the README, the ≤2-min video, the topic tag, and the actual playable game.
 - [ ] Hint ("who should swap?"), gossip column / "morning after" screen.
 - [ ] Planner mode: CSV import, auto-seat, export (usefulness story).
 - [ ] Query drawer polish.
+- [ ] **Wedding-reception theming for the real UI** (user request, Dec 8): the current UI is a clean generic 3-panel layout; give it a wedding/reception look later — palette, typography, table/seat styling, strings, reception/cascade presentation. First impressions matter for a game; the user said "for the real UI later", so this is polish AFTER the cascade, not a blocker.
+- [x] `make dev` — user tried it, "good at a glance" (Dec 8). Default port is now **8000** (user's change, commit `5c3d09b`; 8080 was busy on their machine). The Playwright smoke test uses its own `PORT=8099` via env so it never collides.
 
 ### Submission deliverables (from verified checklist)
 - [ ] `README.md` in the **prescribed template** (§10): use case, how it uses
