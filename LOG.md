@@ -7,6 +7,7 @@ Evolving document; the design doc (`DESIGN.md`) is the spec, this is the ledger.
 
 | Hash | Subject | What |
 | --- | --- | --- |
+| `2a3e1b7` | `docs: add GAMEPLAN.md — ambitious game design; defer submission polish` | Game plan (GAMEPLAN.md), deferred submission deliverables, bet build order. |
 | `3b4d24e` | `feat(cascade): reception waves, step-through replay, why-chains, morning-after results` | Reception cascade milestone (see below). 63 headless + 31 browser tests green. |
 | `e8af8e1` | `feat(ui): playable seating UI — vanilla TS, persistent SVG, Pointer Events drag` | Seating UI milestone (see below). 49 headless + 15 browser tests green. |
 | `3c9e71a` | `docs(log): front-end stack decision (D13-D15) after consulting Sol + Kimi` | Front-end decision + consultant advice. |
