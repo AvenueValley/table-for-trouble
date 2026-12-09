@@ -623,6 +623,10 @@ main { max-width: 1640px; margin: 0 auto; padding: 1rem 1.25rem 2.5rem; }
 .spark.neg .w { background: var(--drama); color: #fff; }
 .spark.pos { background: var(--joy-soft); }
 .spark.pos .w { background: var(--joy); color: #fff; }
+/* Outstanding: a connection the player has not settled yet. Dashed, so the
+   distinction never rests on colour alone (accessibility rule). */
+.spark.open { background: var(--drama-soft); border-style: dashed; }
+.spark.open .w { background: var(--drama); color: #fff; }
 .sparks .empty { color: var(--muted); font-size: .9rem; font-family: var(--hand); font-weight: 700; }
 .score-line { font-size: .9rem; font-weight: 800; display: flex; justify-content: space-between; padding: .3rem 0; border-top: 3px dotted var(--outline); margin-top: .3rem; }
 .score-line strong { font-variant-numeric: tabular-nums; }

@@ -170,6 +170,19 @@ try {
   const notes = await page.locator('#sparks').textContent();
   log(/at the same table|seated with a friend or family|different tables/.test(notes ?? ''),
     'notes include non-adjacency satisfaction rules (unified score)', (notes ?? '').slice(0, 120));
+  // Every connection the player has NOT settled is listed too, in red. The
+  // two halves are one ledger: met (green) + open (red, dashed) per rule.
+  const openNotes = await page.locator('#sparks .spark.open').count();
+  log(openNotes > 0, 'unsettled connections are listed in Planner\'s notes', String(openNotes));
+  log((await page.locator('#sparks .spark.open').first().textContent() ?? '').length > 0,
+    'an open note carries its caption and its worth');
+  log(await page.locator('#sparks .spark.open .w').count() === openNotes,
+    'every open note shows what settling it is worth');
+  log(await page.locator('#sparks .spark:not(.open)').count() > 0,
+    'settled notes are still listed alongside the open ones');
+  log(await page.locator('#sparks .spark.open').first().evaluate(
+    (el) => getComputedStyle(el).borderStyle === 'dashed' && getComputedStyle(el).backgroundColor !== ''), 
+    'open notes are visually distinct (dashed, not colour alone)');
 
   // Mode toggle flips the editorial palette and the toggle label. In "Let It
   // Burn" the seating score counts DOWN from zero (same magnitude, negative).

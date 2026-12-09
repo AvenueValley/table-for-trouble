@@ -1,12 +1,15 @@
 // All Cypher the UI runs, in one place. Every read returns rows keyed by column
 // name; every write is ONE atomic statement (DESIGN.md §3: no tx API).
-import { unifiedScoreStatement } from '../rules.js';
+import { unifiedScoreStatement, openNotesStatement } from '../rules.js';
 
 // These are the graph-side of the seating UI — the browser never keeps a
 // parallel copy of guests/seating; it renders from these query results.
 
 /** The signed score breakdown: EVERY rule, in one statement (rules.ts). */
 export const SCORE_UNION = unifiedScoreStatement();
+
+/** The unmet half of every rule: what the chart has not settled yet. */
+export const OPEN_NOTES = openNotesStatement();
 
 /** Guests currently in a seat (with the seat id) — for rendering tokens. */
 export const SEATED_GUESTS = `

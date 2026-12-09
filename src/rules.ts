@@ -26,11 +26,32 @@ export interface Rule {
   /** Positive: points for a satisfied, satisfiable constraint. */
   weight: number;
   caption: string;
+  /** The same constraint, UNSATISFIED: what the player has not settled yet. */
+  openCaption: string;
   statement: string;
+  /** The unmet half of the rule: the rows this rule would pay for next.
+   * `statement` and `openStatement` partition each rule's satisfiable set, so
+   * every connection is accounted for exactly once (asserted in tests). */
+  openStatement: string;
   params: Record<string, unknown>;
 }
 
-/** Two seated guests at the same table in adjacent seats, deduplicated. */
+/** Seats, tables and the two relationships, ready for the projections below. */
+const SEATED = `MATCH (a)-[:SITS_IN]->(:Seat)-[:AT]->(t:Table)<-[:AT]-(:Seat)<-[:SITS_IN]-(b)`;
+
+/** `has-company` splits in two: the guest HAS someone to sit with (otherwise
+ * the constraint is not satisfiable and no rule should mention it), and is
+ * either alone at their table (unmet) or not (met). */
+const HAS_SOMEONE = `EXISTS { MATCH (g)-[:FRIENDS_WITH|FAMILY_OF]-(:Guest) }`;
+const SITS_ALONE = `NOT EXISTS { MATCH (g)-[:SITS_IN]->(:Seat)-[:AT]->(t:Table)<-[:AT]-(:Seat)<-[:SITS_IN]-(h:Guest) WHERE h.id <> g.id }`;
+const SITS_WITH = `EXISTS { MATCH (g)-[:SITS_IN]->(:Seat)-[:AT]->(t:Table)<-[:AT]-(:Seat)<-[:SITS_IN]-(h:Guest) WHERE h.id <> g.id }`;
+
+/** Two seated guests at the same table, deduplicated pairs. */
+const SAME_TABLE = `MATCH (a:Guest)-[:SITS_IN]->(:Seat)-[:AT]->(t:Table)
+MATCH (b:Guest)-[:SITS_IN]->(:Seat)-[:AT]->(t)
+WHERE a.id < b.id`;
+
+/** The same pair, on neighbouring chairs (a subset of SAME_TABLE). */
 const ADJACENT = `MATCH (a:Guest)-[:SITS_IN]->(sa:Seat)-[:AT]->(t:Table)
 MATCH (b:Guest)-[:SITS_IN]->(sb:Seat)-[:AT]->(t)
 MATCH (sa)-[:NEXT_TO]-(sb)
@@ -42,10 +63,18 @@ export const SCORING_RULES: Rule[] = [
     label: 'Friends together',
     weight: 2,
     caption: '{a} and {b} are friends, at the same table.',
+    openCaption: '{a} and {b} are friends, but not at the same table.',
     statement: `MATCH (a:Guest)-[:FRIENDS_WITH]-(b:Guest)
 WHERE a.id < b.id
-MATCH (a)-[:SITS_IN]->(:Seat)-[:AT]->(t:Table)<-[:AT]-(:Seat)<-[:SITS_IN]-(b)
-RETURN a.id AS a, b.id AS b, t.id AS tbl
+${SEATED}
+RETURN a.id AS a, b.id AS b, '' AS c, t.id AS tbl
+ORDER BY a, b`,
+    openStatement: `MATCH (a:Guest)-[:FRIENDS_WITH]-(b:Guest)
+WHERE a.id < b.id
+MATCH (a)-[:SITS_IN]->(:Seat)-[:AT]->(ta:Table)
+MATCH (b)-[:SITS_IN]->(:Seat)-[:AT]->(tb:Table)
+WHERE ta.id <> tb.id
+RETURN a.id AS a, b.id AS b, '' AS c, ta.id AS tbl
 ORDER BY a, b`,
     params: {},
   },
@@ -54,10 +83,18 @@ ORDER BY a, b`,
     label: 'Family together',
     weight: 2,
     caption: '{a} and {b} are family, at the same table.',
+    openCaption: '{a} and {b} are family, but not at the same table.',
     statement: `MATCH (a:Guest)-[:FAMILY_OF]-(b:Guest)
 WHERE a.id < b.id
-MATCH (a)-[:SITS_IN]->(:Seat)-[:AT]->(t:Table)<-[:AT]-(:Seat)<-[:SITS_IN]-(b)
-RETURN a.id AS a, b.id AS b, t.id AS tbl
+${SEATED}
+RETURN a.id AS a, b.id AS b, '' AS c, t.id AS tbl
+ORDER BY a, b`,
+    openStatement: `MATCH (a:Guest)-[:FAMILY_OF]-(b:Guest)
+WHERE a.id < b.id
+MATCH (a)-[:SITS_IN]->(:Seat)-[:AT]->(ta:Table)
+MATCH (b)-[:SITS_IN]->(:Seat)-[:AT]->(tb:Table)
+WHERE ta.id <> tb.id
+RETURN a.id AS a, b.id AS b, '' AS c, ta.id AS tbl
 ORDER BY a, b`,
     params: {},
   },
@@ -66,10 +103,18 @@ ORDER BY a, b`,
     label: 'Partners together',
     weight: 3,
     caption: '{a} and {b} are partners, at the same table.',
+    openCaption: '{a} and {b} are partners, seated at different tables.',
     statement: `MATCH (a:Guest)-[:PARTNER_OF]-(b:Guest)
 WHERE a.id < b.id
-MATCH (a)-[:SITS_IN]->(:Seat)-[:AT]->(t:Table)<-[:AT]-(:Seat)<-[:SITS_IN]-(b)
-RETURN a.id AS a, b.id AS b, t.id AS tbl
+${SEATED}
+RETURN a.id AS a, b.id AS b, '' AS c, t.id AS tbl
+ORDER BY a, b`,
+    openStatement: `MATCH (a:Guest)-[:PARTNER_OF]-(b:Guest)
+WHERE a.id < b.id
+MATCH (a)-[:SITS_IN]->(:Seat)-[:AT]->(ta:Table)
+MATCH (b)-[:SITS_IN]->(:Seat)-[:AT]->(tb:Table)
+WHERE ta.id <> tb.id
+RETURN a.id AS a, b.id AS b, '' AS c, ta.id AS tbl
 ORDER BY a, b`,
     params: {},
   },
@@ -78,13 +123,18 @@ ORDER BY a, b`,
     label: 'Good company',
     weight: 1,
     caption: '{a} is seated with a friend or family member.',
+    openCaption: '{a} has no friend or family at their table.',
     // Satisfiable only: the guest HAS at least one friend/family in the guest
     // list. Guests with none are exempt — no impossible penalty.
     statement: `MATCH (g:Guest)
-WHERE EXISTS { MATCH (g)-[:FRIENDS_WITH|FAMILY_OF]-(:Guest) }
+WHERE ${HAS_SOMEONE}
 MATCH (g)-[:SITS_IN]->(:Seat)-[:AT]->(t:Table)
-WHERE EXISTS { MATCH (g)-[:FRIENDS_WITH|FAMILY_OF]-(h:Guest)-[:SITS_IN]->(:Seat)-[:AT]->(t) }
-RETURN g.id AS a, t.id AS tbl
+WHERE ${SITS_WITH}
+RETURN g.id AS a, '' AS b, '' AS c, t.id AS tbl
+ORDER BY a`,
+    openStatement: `MATCH (g:Guest)
+WHERE ${HAS_SOMEONE} AND ${SITS_ALONE}
+RETURN g.id AS a, '' AS b, '' AS c, '' AS tbl
 ORDER BY a`,
     params: {},
   },
@@ -93,12 +143,18 @@ ORDER BY a`,
     label: 'A little space',
     weight: 3,
     caption: '{a} and {b} can relax — they are at different tables.',
+    openCaption: '{a} and {b} are feuding, at the same table.',
     statement: `MATCH (a:Guest)-[:FEUDS_WITH]-(b:Guest)
 WHERE a.id < b.id
 MATCH (a)-[:SITS_IN]->(:Seat)-[:AT]->(ta:Table)
 MATCH (b)-[:SITS_IN]->(:Seat)-[:AT]->(tb:Table)
 WHERE ta.id <> tb.id
-RETURN a.id AS a, b.id AS b, ta.id AS tbl
+RETURN a.id AS a, b.id AS b, '' AS c, ta.id AS tbl
+ORDER BY a, b`,
+    openStatement: `MATCH (a:Guest)-[:FEUDS_WITH]-(b:Guest)
+WHERE a.id < b.id
+${SEATED}
+RETURN a.id AS a, b.id AS b, '' AS c, t.id AS tbl
 ORDER BY a, b`,
     params: {},
   },
@@ -107,12 +163,18 @@ ORDER BY a, b`,
     label: 'Diplomatic seating',
     weight: 2,
     caption: '{a} and {b} are at different tables. Very civil.',
+    openCaption: '{a} and {b} are exes, at the same table.',
     statement: `MATCH (a:Guest)-[:EX_OF]-(b:Guest)
 WHERE a.id < b.id
 MATCH (a)-[:SITS_IN]->(:Seat)-[:AT]->(ta:Table)
 MATCH (b)-[:SITS_IN]->(:Seat)-[:AT]->(tb:Table)
 WHERE ta.id <> tb.id
-RETURN a.id AS a, b.id AS b, ta.id AS tbl
+RETURN a.id AS a, b.id AS b, '' AS c, ta.id AS tbl
+ORDER BY a, b`,
+    openStatement: `MATCH (a:Guest)-[:EX_OF]-(b:Guest)
+WHERE a.id < b.id
+${SEATED}
+RETURN a.id AS a, b.id AS b, '' AS c, t.id AS tbl
 ORDER BY a, b`,
     params: {},
   },
@@ -121,9 +183,15 @@ ORDER BY a, b`,
     label: 'Friendly neighbours',
     weight: 1,
     caption: '{a} and {b} are friends, seated side by side.',
+    openCaption: '{a} and {b} are friends, but there is a chair between them.',
     statement: `${ADJACENT}
 MATCH (a)-[:FRIENDS_WITH]-(b)
-RETURN a.id AS a, b.id AS b, t.id AS tbl
+RETURN a.id AS a, b.id AS b, '' AS c, t.id AS tbl
+ORDER BY a, b`,
+    openStatement: `${SAME_TABLE}
+MATCH (a)-[:FRIENDS_WITH]-(b)
+WHERE NOT EXISTS { MATCH (a)-[:SITS_IN]->(sa2:Seat)-[:NEXT_TO]-(sb2:Seat)<-[:SITS_IN]-(b) }
+RETURN a.id AS a, b.id AS b, '' AS c, t.id AS tbl
 ORDER BY a, b`,
     params: {},
   },
@@ -134,36 +202,52 @@ export function caption(rule: Rule, row: Record<string, unknown>): string {
   return rule.caption.replace(/\{(\w+)\}/g, (_m, key: string) => String(row[key] ?? key));
 }
 
+/** Fill the unmet half's caption template. */
+export function openCaption(rule: Rule, row: Record<string, unknown>): string {
+  return rule.openCaption.replace(/\{(\w+)\}/g, (_m, key: string) => String(row[key] ?? key));
+}
+
+/** Strip a clause's trailing RETURN/ORDER BY — the union supplies its own. */
+function clauseBody(statement: string): string {
+  return statement.replace(/\nRETURN [^\n]*(?:\nORDER BY [^\n]*)?\s*$/, '');
+}
+
+/** The projection a clause's RETURN uses, so a union can re-emit it verbatim
+ * (one source of truth per rule: no parallel column map to drift). */
+function clauseProjection(statement: string): string {
+  const m = /\nRETURN ([^\n]*)(?:\nORDER BY [^\n]*)?\s*$/.exec(statement);
+  if (!m) throw new Error(`clause has no RETURN to project: ${statement.slice(0, 60)}`);
+  return m[1]!;
+}
+
+/** One `CALL { … }` subquery for a clause, tagged with its rule and half. */
+function unionPart(r: Rule, statement: string, open: boolean): string {
+  return `CALL {
+${clauseBody(statement)}
+RETURN '${r.id}' AS rule, ${open} AS open, ${clauseProjection(statement)}
+}`;
+}
+
 /** Total score contribution of one rule's result rows. */
 export function ruleScore(rule: Rule, rows: Record<string, unknown>[]): number {
   return rule.weight * rows.length;
 }
 
-/** How each rule's row is projected into the unified result. */
-const UNION_RETURN: Record<string, string> = {
-  'friends-together': 'a.id AS a, b.id AS b, \'\' AS c, t.id AS tbl',
-  'family-together': 'a.id AS a, b.id AS b, \'\' AS c, t.id AS tbl',
-  'partners-together': 'a.id AS a, b.id AS b, \'\' AS c, t.id AS tbl',
-  'has-company': "g.id AS a, '' AS b, '' AS c, t.id AS tbl",
-  'feud-apart': "a.id AS a, b.id AS b, '' AS c, ta.id AS tbl",
-  'ex-apart': "a.id AS a, b.id AS b, '' AS c, ta.id AS tbl",
-  'good-company': "a.id AS a, b.id AS b, '' AS c, t.id AS tbl",
-};
-
 /** ONE statement that evaluates every scoring rule (GAMEPLAN bet 1): each rule
  * runs as a `CALL { … }` subquery and the rows are combined with UNION ALL. */
 export function unifiedScoreStatement(): string {
-  const parts = SCORING_RULES.map((r) => {
-    const cols = UNION_RETURN[r.id];
-    if (!cols) throw new Error(`no union projection for rule ${r.id}`);
-    const body = r.statement.replace(/\nRETURN [^\n]*(?:\nORDER BY [^\n]*)?\s*$/, '');
-    return `CALL {
-${body}
-RETURN '${r.id}' AS rule, ${cols}
-}`;
-  });
-  return `${parts.join('\nUNION ALL\n')}
-RETURN rule, a, b, c, tbl
+  return `${SCORING_RULES.map((r) => unionPart(r, r.statement, false)).join('\nUNION ALL\n')}
+RETURN rule, open, a, b, c, tbl
+ORDER BY rule, a, b, c`;
+}
+
+/** ONE statement for everything the arrangement has NOT claimed yet: the other
+ * half of every rule. This is what "Planner's notes" lists in red, and it is
+ * the hint's shopping list (a swap that closes an open row gains its weight).
+ * It stays out of the score: the score only ever counts satisfaction. */
+export function openNotesStatement(): string {
+  return `${SCORING_RULES.map((r) => unionPart(r, r.openStatement, true)).join('\nUNION ALL\n')}
+RETURN rule, open, a, b, c, tbl
 ORDER BY rule, a, b, c`;
 }
 

@@ -294,6 +294,23 @@ Reviewed MiniMax M4's 6 commits (`3742d45` `f48a6ab` `7e6ebe1` `122c7f4` `690bce
 
 **Still open (from the review's concerns):** 40 guests @420px hit targets, confetti over controls, `patchTokenMood` no-op, per-guest relationship text, query drawer not showing the unified statement, docs stale. **Next:** Bet 2 (Cypher hint), Bet 5 (planner mode), then submission polish (deferred to tomorrow, now Dec 9 — worth starting).
 
+### Planner's notes: unmet connections (Dec 9)
+
+**User's request:** "Planner's notes" showed only the wins (green). It should also show **every connection the player hasn't optimised, in red.**
+
+**Implemented:** every rule gained an `openStatement` + `openCaption` — the *unmet half* of the same constraint. `statement` and `openStatement` **partition the rule's satisfiable set** (asserted per rule on four levels), so the panel is one ledger: red/orange notes first (actionable, and the only ones a busy chart can't fit), then the settled ones. `openNotesStatement()` unions the open halves as one `CALL {…} UNION ALL` statement; `clauseProjection()` derives each subquery's columns from the clause's own RETURN, so there is no parallel column map to drift. The open half **never enters the score** (tests assert `open = false` on every scored row).
+
+- `src/rules.ts` — `Rule.openStatement` / `Rule.openCaption`; shared `SAME_TABLE` / `SEATED` / `HAS_SOMEONE` / `SITS_ALONE` / `SITS_WITH` fragments; `openCaption()`; `openNotesStatement()`; `unionPart()` + `clauseProjection()`.
+- `src/ui/queries.ts` — `OPEN_NOTES`.
+- `src/ui/controller.ts` — `ViewSnapshot.openNotes`, fetched in `refresh()` alongside `SCORE_UNION` (2 statements, 11–20 ms total on all levels).
+- `src/main.ts` — open notes render first, class `spark open`, with the rule's weight as their worth.
+- `public/style.css` — `.spark.open`: dashed border + `--drama-soft` (never colour alone).
+
+**Sign choice:** a note's badge is what settling it is worth, shown in the same display sign the settled notes use — positive in calm, negative in Let It Burn (which counts down from zero). That keeps the two halves of a rule directly comparable at a glance.
+
+**Tests:** 166 headless (+20: every rule declares an open half; per rule, met ∩ open = ∅ and met ∪ open = the rule's universe; open rows tagged; score unaffected), 104 browser (+5: open notes render, carry captions and worths, sit alongside settled notes, are dashed).
+
+
 ---
 
 ## Rules & requirements — VERIFIED from downloaded pages
@@ -395,6 +412,7 @@ Build order (each step keeps tests green; no 2nd source of truth):
 - [ ] **Bet 2: hint as a Cypher query** ("who should swap?"), sharing the score's brain, inspectable in the drawer.
 - [ ] **Bet 5: planner mode** — CSV import, auto-seat (reuse hint query), export chart + `.rl` store. The 20-pt usefulness story.
 - [ ] Daily seeded wedding + progress map (localStorage — `tft-progress` already exists, so a map is cheap) + gossip column.
+- [x] **Planner's notes show the unmet half too — DONE (Dec 9)**. Every rule gained an `openStatement`/`openCaption` (the unmet half of the same constraint); red, dashed notes lead the panel, green ones follow. The two halves partition each rule's satisfiable set (asserted per rule), and the open half never enters the score. 166 headless + 104 browser.
 - [ ] **Fix the review's open concerns** (HANDOFF_NOTES §3): 40-guest@420px hit targets (text seat picker), confetti over controls, `patchTokenMood()` no-op, per-guest relationship text list, query drawer showing the unified statement. None blocking.
 - [x] **FULL visual identity + voice — DONE (39/39 browser)**. Implemented `VISUAL_IDENTITY.md`: palette, self-hosted serif (TFT Serif, OFL), linen/place-card/ribbon SVG art, trait seals, redundant ribbon encoding, newspaper results, `data-goal` mode CSS (toggle UI is Bet 4), centralized microcopy (`copy.ts`), 3 reduced-motion-gated micro-interactions, dark mode, stable DOM nodes. See the "Visual identity milestone" section above + § "Deferred" for honesty-gated bits (results headlines, trait mechanics, stars) that belong to Bet 4.
 - [x] `make dev` — user tried it, "good at a glance" (Dec 8). Default port **8000** (commit `5c3d09b`). Smoke test uses `PORT=8099` via env, never collides.

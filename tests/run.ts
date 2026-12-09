@@ -416,7 +416,66 @@ RETURN g.id AS id ORDER BY id`);
   db.free();
 }
 
-// --- 15. Two easy levels are gentle with a reachable zero-drama arrangement -
+// --- 15. Planner's notes: every rule has an unmet half, and the two partition
+// the rule's satisfiable set (nothing double-counted, nothing lost) ----------
+{
+  const { openNotesStatement } = await import('../src/rules.js');
+  const OPEN = openNotesStatement();
+  ok('every rule declares caption text for its unmet half',
+    SCORING_RULES.every((r) => r.openCaption.length > 0), '');
+  ok('every rule declares an unmet statement',
+    SCORING_RULES.every((r) => r.openStatement.length > 0), '');
+  ok('open notes are derived from SCORING_RULES', OPEN === openNotesStatement() &&
+    SCORING_RULES.every((r) => OPEN.includes(`'${r.id}' AS rule`)));
+
+  // For every rule, met + unmet == every satisfiable instance of it. TOTAL is
+  // that universe per rule: the constraint's own pairs, counted once wherever
+  // the guests happen to sit.
+  const TOTAL: Record<string, string> = {
+    'friends-together': `MATCH (a:Guest)-[:FRIENDS_WITH]-(b:Guest) WHERE a.id < b.id RETURN 'friends-together' AS rule, a.id AS a, b.id AS b`,
+    'family-together': `MATCH (a:Guest)-[:FAMILY_OF]-(b:Guest) WHERE a.id < b.id RETURN 'family-together' AS rule, a.id AS a, b.id AS b`,
+    'partners-together': `MATCH (a:Guest)-[:PARTNER_OF]-(b:Guest) WHERE a.id < b.id RETURN 'partners-together' AS rule, a.id AS a, b.id AS b`,
+    'good-company': `MATCH (a:Guest)-[:FRIENDS_WITH]-(b:Guest) WHERE a.id < b.id
+MATCH (a)-[:SITS_IN]->(:Seat)-[:AT]->(t:Table)<-[:AT]-(:Seat)<-[:SITS_IN]-(b)
+RETURN 'good-company' AS rule, a.id AS a, b.id AS b`,
+    'feud-apart': `MATCH (a:Guest)-[:FEUDS_WITH]-(b:Guest) WHERE a.id < b.id RETURN 'feud-apart' AS rule, a.id AS a, b.id AS b`,
+    'ex-apart': `MATCH (a:Guest)-[:EX_OF]-(b:Guest) WHERE a.id < b.id RETURN 'ex-apart' AS rule, a.id AS a, b.id AS b`,
+    'has-company': `MATCH (g:Guest) WHERE EXISTS { MATCH (g)-[:FRIENDS_WITH|FAMILY_OF]-(:Guest) } RETURN 'has-company' AS rule, g.id AS a, '' AS b`,
+  };
+  const levels = ['tutorial', 'easy-1', 'mid', 'showpiece'];
+  for (const id of levels) {
+    const { db, run } = freshDb();
+    seed(db, levelById(id));
+    const met = run(SCORE_UNION);
+    const unmet = run(OPEN);
+    ok(`${id}: open notes run cleanly`, unmet.error === null, unmet.error ?? '');
+    ok(`${id}: open rows are tagged open`, unmet.rows.every((r) => r['open'] === true), '');
+
+    for (const rule of SCORING_RULES) {
+      const key = (r: Record<string, unknown>) => `${r['a']}|${r['b']}`;
+      const metSet = new Set(met.rows.filter((r) => r['rule'] === rule.id).map(key));
+      const unmetSet = new Set(unmet.rows.filter((r) => r['rule'] === rule.id).map(key));
+      const overlap = [...unmetSet].filter((k) => metSet.has(k));
+      ok(`${id}: ${rule.id} — a constraint is never both met and unmet`,
+        overlap.length === 0, overlap.join(' '));
+      // Every satisfiable instance is accounted for in one half or the other.
+      // good-company is the adjacent-half of friends-together, so its universe
+      // is the friends scoring under friends-together (same table, any chair).
+      const total = rule.id === 'good-company'
+        ? met.rows.filter((r) => r['rule'] === 'friends-together').length
+        : run(TOTAL[rule.id]!).rows.length;
+      ok(`${id}: ${rule.id} — halves cover every instance (${metSet.size}+${unmetSet.size}=${total})`,
+        metSet.size + unmetSet.size === total, `${metSet.size}+${unmetSet.size} vs ${total}`);
+    }
+    // The score itself never counts the open half.
+    ok(`${id}: open notes do not affect the seating score`,
+      met.rows.every((r) => r['open'] === false),
+      String(scoreFromRuleRows(met.rows).total));
+    db.free();
+  }
+}
+
+// --- 16. Two easy levels are gentle with a reachable zero-drama arrangement -
 {
   const WAVES = [CLEAR_CASCADE, WAVE0, WAVE1, WAVE2, WAVE3, NORMALIZE_SEQ];
   const dramaOf = (d: ReturnType<typeof freshDb>['db']) => {

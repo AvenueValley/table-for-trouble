@@ -10,10 +10,10 @@
 
 import type { Engine } from '../db/engine.js';
 import type { Wedding } from '../schema.js';
-import { scoreFromRuleRows, SCORING_RULES, caption } from '../rules.js';
+import { scoreFromRuleRows, SCORING_RULES, caption, openCaption } from '../rules.js';
 import {
   SEATED_GUESTS, LOBBY_GUESTS, ALL_GUESTS, SOCIAL_EDGES, TABLES, SEATS,
-  NEAR_EDGES, SCORE_UNION, MOVE_OR_SWAP, UNSEAT,
+  NEAR_EDGES, SCORE_UNION, OPEN_NOTES, MOVE_OR_SWAP, UNSEAT,
 } from './queries.js';
 import { seedStatements } from '../db/seed.js';
 import {
@@ -66,6 +66,8 @@ export interface ViewSnapshot {
   score: ReturnType<typeof scoreFromRuleRows>;
   /** One caption per rule match, for the live-sparks list. */
   sparks: { kind: string; a: string; b: string; caption: string; weight: number }[];
+  /** One caption per UNSATISFIED rule match: what the player has not settled. */
+  openNotes: { kind: string; a: string; b: string; caption: string; weight: number }[];
   ruleQueries: { label: string; statement: string; weight: number }[];
   /** Live drama so far: 0 while seating, the running total during the reception. */
   dramaSoFar: number;
@@ -112,7 +114,7 @@ export class GameController {
       level,
       room: { tables: [], seats: [], near: [] },
       seated: [], lobby: [], guests: [], social: [],
-      score: { total: 0, lines: [] }, sparks: [],
+      score: { total: 0, lines: [] }, sparks: [], openNotes: [],
       ruleQueries: SCORING_RULES.map((r) => ({ label: r.label, statement: r.statement, weight: r.weight })),
       reception: emptyReception(),
       dramaSoFar: 0,
@@ -205,15 +207,16 @@ export class GameController {
 
   /** Refresh all per-render data from the graph, then render once. */
   private async refresh(myRev: number): Promise<void> {
-    const [seated, lobby, guests, social, scoreRows] = await Promise.all([
+    const [seated, lobby, guests, social, scoreRows, openRows] = await Promise.all([
       this.engine.run(SEATED_GUESTS),
       this.engine.run(LOBBY_GUESTS),
       this.engine.run(ALL_GUESTS),
       this.engine.run(SOCIAL_EDGES),
       this.engine.run(SCORE_UNION),
+      this.engine.run(OPEN_NOTES),
     ]);
     if (myRev !== this.revision) return; // stale — discard
-    for (const v of [seated, lobby, guests, social, scoreRows]) {
+    for (const v of [seated, lobby, guests, social, scoreRows, openRows]) {
       if (v.error) { this.view.error = v.error; this.view.busy = false; this.emit(); return; }
     }
     const nameOf = new Map<string, string>();
@@ -232,6 +235,21 @@ export class GameController {
       });
       return { kind: rule.id, a, b, caption: text, weight: rule.weight };
     }).filter((s): s is NonNullable<typeof s> => s !== null);
+    // The other half: every constraint still unclaimed, in the same shape so
+    // both lists read as one ledger (green settled, red outstanding).
+    const openNotes = openRows.rows.map((r) => {
+      const rule = SCORING_RULES.find((x) => x.id === String(r['rule']));
+      if (!rule) return null;
+      const a = String(r['a']);
+      const b = String(r['b']);
+      const cc = String(r['c'] ?? '');
+      const text = openCaption(rule, {
+        a: nameOf.get(a) ?? a,
+        b: b ? (nameOf.get(b) ?? b) : '',
+        c: cc ? (nameOf.get(cc) ?? cc) : '',
+      });
+      return { kind: rule.id, a, b, caption: text, weight: rule.weight };
+    }).filter((s): s is NonNullable<typeof s> => s !== null);
     this.view.seated = seated.rows.map((r) => ({ guest: String(r['guest']), name: String(r['name']), seat: String(r['seat']) }));
     this.view.lobby = lobby.rows.map((r) => ({
       guest: String(r['guest']), name: String(r['name']), side: String(r['side']),
@@ -244,6 +262,7 @@ export class GameController {
     this.view.social = social.rows.map((r) => ({ a: String(r['a']), b: String(r['b']), kind: String(r['kind']) }));
     this.view.score = scoreFromRuleRows(scoreRows.rows);
     this.view.sparks = sparks;
+    this.view.openNotes = openNotes;
     this.view.error = null;
     this.view.busy = false;
     this.emit();

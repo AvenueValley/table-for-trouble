@@ -205,13 +205,31 @@ function renderScore(view: ViewSnapshot): void {
   lastScore = t;
 
   sparksEl.textContent = '';
-  if (view.sparks.length === 0) {
+  if (view.sparks.length === 0 && view.openNotes.length === 0) {
     const e = document.createElement('div');
     e.className = 'empty';
     e.textContent = STATUS.noNotes;
     sparksEl.appendChild(e);
   }
+  // Everything still unclaimed comes FIRST, in red: these are the actionable
+  // notes, and a busy chart has more of them than the panel can show at once.
+  // A settled note below and an open note here are the two halves of the same
+  // rule, so together they read as one ledger.
   const burn = view.goal.mode === 'burn';
+  for (const n of view.openNotes) {
+    const div = document.createElement('div');
+    div.className = 'spark open';
+    // What settling it is worth, in the same display sign the settled notes
+    // use: positive in calm, negative in Let It Burn (which counts down).
+    const dw = burn ? -n.weight : n.weight;
+    const w = document.createElement('span');
+    w.className = 'w';
+    w.textContent = `${dw > 0 ? '+' : ''}${dw}`;
+    const text = document.createElement('span');
+    text.textContent = n.caption;
+    div.append(w, text);
+    sparksEl.appendChild(div);
+  }
   const bad = new Set<string>();
   const good = new Set<string>();
   for (const s of view.sparks) {
