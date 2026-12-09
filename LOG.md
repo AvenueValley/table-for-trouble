@@ -62,6 +62,8 @@ Evolving document; the design doc (`DESIGN.md`) is the spec, this is the ledger.
 
 | Hash | Subject | What |
 | --- | --- | --- |
+| `7391e85` | `feat(ui): remove the unused 'Awaiting seats' lobby; give the board the full width` | Lobby removal milestone (see below). 166 headless + 105 browser. |
+| `bc2a365` | `feat(ui): list every unsettled connection in Planner's notes` | Open-notes half of every rule; 166 headless + 104 browser. |
 | `c846594` | `docs: add MIT license (Team Table for Trouble)` | `LICENSE` + `license` field in `package.json`. |
 | `513b554` | `feat(ui): sharpen the wedding reception copy` | Subtitle, incident copy and trait labels; `CANDIDATES.md` records the brainstorm. *(Recent UI work after this commit is included in the `6e8e7b6` handoff; see the snapshot above.)* |
 | `6e8e7b6` | `docs: AGENTS.md + LOG.md handoff for the next agent` | Previous handoff. |
