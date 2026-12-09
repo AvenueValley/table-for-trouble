@@ -42,7 +42,10 @@ shapes, 2 eye styles, 5 mouths, glasses, beards and moustaches, earrings, a
 hair flower or a beanie, and a collar, tie or necklace in the party's colour.
 Seeded by the guest's **name**, so Ada is the same person on every level and
 the same face shows in the lobby chip, the board plate, the drag ghost and the
-beat card. `portraitMarkup()` is a pure function; theme colours are CSS
+beat card. On the board the portrait is a circle as wide as the seat it stands
+on, sitting on top of a narrow name plate (the plate tucks 5 units behind it,
+like a pedestal). The table's number roundel moved from the rim to the centre
+of the table, because the top seat's name plate now hangs over the rim. `portraitMarkup()` is a pure function; theme colours are CSS
 classes so dark mode and Let It Burn follow. No images, no network.
 
 ### 0.2 Subtitle

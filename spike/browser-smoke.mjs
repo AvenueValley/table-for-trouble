@@ -68,12 +68,28 @@ try {
     String(await page.locator('.guest-token .token-portrait .pt').count()));
   log(await page.locator('.token-portrait .pt-frame').count() === 8, 'portraits are framed');
   // No name may be clipped by its portrait badge (measured, not assumed).
-  const clipped = await page.evaluate(() => [...document.querySelectorAll('.guest-token')].filter((t) => {
+  // (Measured, not assumed: the name must not be covered by the portrait, and
+  // the portrait must be about as wide as the seat it stands on, sitting on
+  // top of the name plate.)
+  const geometry = await page.evaluate(() => [...document.querySelectorAll('.guest-token')].map((t) => {
     const port = t.querySelector('.token-portrait').getBoundingClientRect();
     const lab = t.querySelector('.token-label').getBoundingClientRect();
-    return port.right > lab.left;
-  }).map((t) => t.querySelector('.token-label').textContent));
-  log(clipped.length === 0, 'no name is clipped by its portrait', JSON.stringify(clipped));
+    const card = t.querySelector('.place-card').getBoundingClientRect();
+    const seat = document.querySelector(`g.seat[data-seat-id="${t.getAttribute('data-seat-id')}"] .seat-circle`)
+      .getBoundingClientRect();
+    const overlaps = port.right > lab.left && port.left < lab.right && port.bottom > lab.top && port.top < lab.bottom;
+    return {
+      name: t.querySelector('.token-label').textContent,
+      overlaps,
+      ratio: Math.round((port.width / seat.width) * 100) / 100,
+      onTop: port.top < card.top && Math.abs((port.left + port.right) / 2 - (card.left + card.right) / 2) < 1,
+    };
+  }));
+  const clipped = geometry.filter((g) => g.overlaps).map((g) => g.name);
+  log(clipped.length === 0, 'no name is covered by its portrait', JSON.stringify(clipped));
+  log(geometry.every((g) => g.ratio >= 0.95 && g.ratio <= 1.05), 'portrait is as wide as its seat',
+    JSON.stringify(geometry.map((g) => g.ratio)));
+  log(geometry.every((g) => g.onTop), 'portrait sits on top of the name plate, centred');
   const distinct = await page.evaluate(() => new Set([...document.querySelectorAll('.guest-token .token-portrait')]
     .map((g) => g.innerHTML)).size);
   log(distinct === 8, 'all 8 portraits are different', String(distinct));

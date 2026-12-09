@@ -19,10 +19,12 @@ import { portraitMarkup, PORTRAIT_SIZE } from './portraits.js';
 export const SEAT_R = 24;
 export const TABLE_R = 78;
 export const RING = 116;
-export const CARD_W = 88;
-export const CARD_H = 34;
-/** Portrait diameter on a board token, in SVG units. */
-const TOKEN_PORTRAIT = 30;
+export const CARD_W = 72;
+export const CARD_H = 24;
+/** Portrait diameter on a board token: as wide as the seat it stands on. */
+const TOKEN_PORTRAIT = SEAT_R * 2;
+/** How far the name plate tucks up behind the portrait, in SVG units. */
+const PLATE_TUCK = 5;
 /** Padding around the table centres in the viewBox, in SVG units. */
 const BOARD_PAD = 168;
 
@@ -82,12 +84,11 @@ export function buildRoom(root: HTMLElement, view: ViewSnapshot): RoomNodes {
     // Tablecloth + scalloped hem.
     g.appendChild(el('circle', { cx: t.x, cy: t.y, r: TABLE_R, class: 'table' }));
     g.appendChild(el('circle', { cx: t.x, cy: t.y, r: TABLE_R - 13, class: 'table-hem' }));
-    // A five-petal flower at the centre.
+    // A five-petal flower wreath around the number, at the centre of the table
+    // (a token's name plate now sits on the rim where the roundel used to be).
     g.appendChild(flower(t.x, t.y));
-    // Number roundel (replaces the tiny caption that collided with tokens).
-    const ly = t.y - TABLE_R + 4;
-    g.appendChild(el('circle', { cx: t.x, cy: ly, r: 17, class: 'table-label-bg' }));
-    const label = el('text', { x: t.x, y: ly, class: 'table-label' });
+    g.appendChild(el('circle', { cx: t.x, cy: t.y, r: 17, class: 'table-label-bg' }));
+    const label = el('text', { x: t.x, y: t.y, class: 'table-label' });
     label.textContent = tableNumber(t.id);
     g.appendChild(label);
     tableLayer.appendChild(g);
@@ -270,45 +271,43 @@ export function patchRoom(nodes: RoomNodes, view: ViewSnapshot, ui: EphemeralSta
 function buildToken(id: string, name: string, traits: string[], side: string): SVGGElement {
   const g = el('g', { class: 'guest-token', 'data-guest-id': id, tabindex: '0', role: 'button' });
   // Explicit transparent hit area so the token reliably wins over the seat
-  // circle beneath it (the outer <g> itself has no fill geometry).
+  // circle beneath it (the outer <g> itself has no fill geometry). It covers
+  // the portrait and the name plate hanging below it.
+  const plateY = SEAT_R - PLATE_TUCK;
   g.appendChild(el('rect', {
-    class: 'token-hit', x: -CARD_W / 2 - 4, y: -CARD_H / 2 - 12,
-    width: CARD_W + 8, height: CARD_H + 20, rx: 6,
+    class: 'token-hit', x: -CARD_W / 2 - 4, y: -SEAT_R - 4,
+    width: CARD_W + 8, height: SEAT_R + 4 + plateY + CARD_H + 4, rx: 6,
   }));
   const art = el('g', { class: 'token-art' });
-  art.appendChild(el('rect', { class: 'token-shadow', x: -CARD_W / 2, y: -CARD_H / 2 + 4, width: CARD_W, height: CARD_H, rx: 8 }));
-  // Name-tag plate with a coloured tab.
-  art.appendChild(el('rect', { class: 'place-card', x: -CARD_W / 2, y: -CARD_H / 2, width: CARD_W, height: CARD_H, rx: 8 }));
-  art.appendChild(el('rect', {
-    class: `place-card-fold side-${side === 'groom' ? 'groom' : 'bride'}`,
-    x: -CARD_W / 2, y: -CARD_H / 2, width: CARD_W, height: 6, rx: 3,
-  }));
-  // Portrait badge (left): the same face the lobby chip and beat card show.
-  // Built once with innerHTML (never the board itself), then only patched.
+  // Name plate, tucked behind the bottom of the portrait like a pedestal.
+  art.appendChild(el('rect', { class: 'token-shadow', x: -CARD_W / 2, y: plateY + 4, width: CARD_W, height: CARD_H, rx: 8 }));
+  art.appendChild(el('rect', { class: 'place-card', x: -CARD_W / 2, y: plateY, width: CARD_W, height: CARD_H, rx: 8 }));
+  // Portrait: a circle as wide as the seat, centred on it. The party colour
+  // lives in the portrait's background and collar. Built once with innerHTML
+  // (never the board itself), then only patched.
+  art.appendChild(el('circle', { class: 'token-shadow', cx: 0, cy: 3.5, r: SEAT_R }));
   const scale = TOKEN_PORTRAIT / PORTRAIT_SIZE;
-  // Centre the badge just inside the plate's left edge (scale() is about the
-  // group's origin, so translate by the badge's top-left corner, not its centre).
-  const badgeX = -CARD_W / 2 + 3;
-  const badgeY = 1 - TOKEN_PORTRAIT / 2;
   const portrait = el('g', {
     class: 'token-portrait',
-    transform: `translate(${badgeX},${badgeY}) scale(${scale})`,
+    transform: `translate(${-TOKEN_PORTRAIT / 2},${-TOKEN_PORTRAIT / 2}) scale(${scale})`,
   });
   portrait.innerHTML = portraitMarkup(name, side, traits);
   art.appendChild(portrait);
-  // Name.
+  // Name, centred on the part of the plate that shows below the portrait.
   const shown = placeName(name);
-  const label = el('text', { class: 'token-label', x: 16, y: shown.length > 5 ? 6 : 6.5, 'text-anchor': 'middle' });
+  const label = el('text', {
+    class: 'token-label', x: 0, y: plateY + (shown.length > 5 ? 16 : 16.5), 'text-anchor': 'middle',
+  });
   if (shown.length > 5) label.setAttribute('data-long', '1');
   label.textContent = shown;
   art.appendChild(label);
-  // Trait badge seal (top-right corner), only the first trait.
+  // Trait badge seal (top-right corner of the plate), only the first trait.
   if (traits.length > 0) {
     const t = traits[0]!;
-    art.appendChild(el('circle', { class: 'trait-badge-ring', cx: CARD_W / 2 - 2, cy: -CARD_H / 2 + 1, r: 10.5 }));
+    art.appendChild(el('circle', { class: 'trait-badge-ring', cx: CARD_W / 2 - 2, cy: plateY + 1, r: 10.5 }));
     const use = el('use', {
       class: 'trait-badge', href: `#seal-${sealFor(t)}`,
-      x: CARD_W / 2 - 9, y: -CARD_H / 2 - 6, width: 14, height: 14,
+      x: CARD_W / 2 - 9, y: plateY - 6, width: 14, height: 14,
     });
     use.setAttribute('aria-label', traitName(t));
     art.appendChild(use);
@@ -401,14 +400,13 @@ function tableNumber(tableId: string): string {
   return tableId.replace(/^t/, '');
 }
 
-/** A five-petal flower for the table centre. */
+/** A five-petal flower wreath for the table centre (the number sits inside it). */
 function flower(x: number, y: number): SVGGElement {
   const g = el('g', { class: 'table-sprig' });
   for (let i = 0; i < 5; i++) {
     const a = (i / 5) * 2 * Math.PI - Math.PI / 2;
-    g.appendChild(el('circle', { cx: x + 8 * Math.cos(a), cy: y + 8 * Math.sin(a), r: 6 }));
+    g.appendChild(el('circle', { cx: x + 18 * Math.cos(a), cy: y + 18 * Math.sin(a), r: 9 }));
   }
-  g.appendChild(el('circle', { cx: x, cy: y, r: 4.5, fill: '#F2B632', stroke: '#3B2330', 'stroke-width': 1.5 }));
   return g;
 }
 
