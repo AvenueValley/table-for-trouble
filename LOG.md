@@ -24,6 +24,7 @@ Evolving document; the design doc (`DESIGN.md`) is the spec, this is the ledger.
 
 ## Context
 
+- **Score calibration + easy levels DONE (Dec 9):** user's top game-design priorities. Rewrote `SCORING_RULES` as **satisfaction points** (all positive; a rule fires only when a satisfiable constraint is satisfied), so **calm Seating score has a 0 floor and a perfect arrangement = max positive**. Removed the unfair `stranded` penalty (5 of 8 tutorial guests have NO friend/family — an impossible penalty) → replaced by satisfiable-only `has-company`. "Let It Burn" **inverts the sign** (`signedScore`) so the same number counts down from zero. Added **two easy levels** (Garden Party · 10 = seed 30, Small Reception · 12 = seed 36) between tutorial and mid, chosen by a difficulty search with verified reachable zero-drama arrangements. Canonical `LEVEL_DEFS` in `levels.ts` shared by UI + store builder. 92 headless + 78 browser tests green. See the calibration section below.
 - **Visual review DONE (MiniMax M4, Dec 8):** the user invited an external agent (MiniMax M4) with high-level direction to revise the visuals. Result: **"The Toy Reception"** — chunky Sims/Worms/Angry-Birds-inspired game-like identity (sunburst + bunting masthead, fat outlined logo, HUD with score gem/drama meter/stars/Let-It-Burn toggle, toy tablecloths, generated character portraits, satin ribbons with ink under-strokes, +/− note cards, synthesized sound off-by-default, confetti on win). Design record: `VISUAL_REVIEW.md` (supersedes `VISUAL_IDENTITY.md` art direction; voice rules stand); lessons: `HANDOFF_NOTES.md`. **MiniMax ALSO implemented Bet 1/3/4**: unified `CALL {…} UNION ALL` live score derived from `SCORING_RULES`, traits wired into waves (incl. new WAVE3 Grapevine), proximity-based `NEAR`, goals/stars (`goals.ts`). See the review section below. `VISUAL_IDENTITY.md` art direction + `FRONTEND_HANDOFF.md` are now historical.
 - **Front-end/visual review brief:** `FRONTEND_HANDOFF.md` (written Dec 8) — the brief MiniMax answered. Now historical (39 assertions → 74; exact values superseded).
 - **Project:** "Table for Trouble" — a wedding-seating puzzle for the [Relate by Neo4j hackathon](https://relate.devpost.com/). Guests have exes/feuds/debts/crushes; a social graph overlays a spatial one (seats/tables); press *Start the reception* and watch a drama cascade. Planner mode (import a real guest list) is the usefulness story.
@@ -211,6 +212,23 @@ Reviewed MiniMax M4's 6 commits (`3742d45` `f48a6ab` `7e6ebe1` `122c7f4` `690bce
 
 ---
 
+### Score calibration + easy levels milestone (Dec 9)
+
+**User's diagnosis (confirmed with spike/probe-score-calibration.mjs):** perfect arrangements still scored a small negative number because `stranded` subtracted −2 for every guest with no friend/family at their table — but **5 of the 8 tutorial guests have NO friend/family edge at all**, so that penalty was impossible to avoid. Confirmed answer: a rule should only fire (and only subtract/award) when its constraint is *satisfiable*.
+
+**Implemented (user chose all three recommended options):**
+- `src/rules.ts` — reframed `SCORING_RULES` as **satisfaction points**: 7 rules, all positive (friends/family/partners together, satisfiable-only `has-company`, feud/ex kept apart, friendly neighbours). Each fires on a SATISFIABLE + SATISFIED constraint. 0 = nothing satisfied (never negative in calm), perfect = max. `UNION_RETURN` + `unifiedScoreStatement` + `scoreFromRuleRows` updated accordingly; **new `signedScore(breakdown, mode)`** inverts total + lines for burn. Removed the dead `SAME_TABLE` template.
+- `src/main.ts` — `renderScore` applies `signedScore(view.score, view.goal.mode)`; display weights for sparks/chips flip in burn, but **mood/sound still follow the underlying satisfaction** (a good pairing still clinks in burn mode).
+- `src/levels.ts` — **canonical `LEVEL_DEFS`** (5 levels) shared by the UI picker and `.rl` store builder (no more drift). Two easy levels added: `easy-1` "The Garden Party · 10" (seed 30, 3×4, edgeDensity 1.0) and `easy-2` "The Small Reception · 12" (seed 36). Chosen by `spike/find-easy-levels.mjs` (few conflict edges, mostly satisfiable positive constraints) and `spike/probe-easy-clean.mjs` (both have a verified reachable zero-drama arrangement).
+- `src/main.ts` + `scripts/build-store.ts` now consume `LEVEL_DEFS`. `levelById` falls back to the tutorial for unknown ids.
+- Rebuilt committed `.rl` stores for all 5 levels (two new files `easy-1.rl`, `easy-2.rl`). Note `make stores` remains non-byte-deterministic (handoff note §4) — existing stores show spurious diffs, not regressions.
+
+**Tests:** 92 headless (up from 82) — 18 new calibration/level assertions: all rules positive, no `stranded`, `has-company` satisfiable-only, calm total ≥0, burn sign-inverts total + every line, no company penalty for friendless guests, both easy levels gentle + in the canonical list. 78 browser (up from 74) — new: 5 levels, two easy levels between tutorial and mid, calm zero floor, Let It Burn counts down from zero; updated the non-adjacency-notes assertion for the new positive copy. All green: tsc/check, oxlint, 92/92, 78/78, zero console errors.
+
+**Still open (from the review's concerns, unchanged):** stale trait mechanic copy, 40 guests @420px hit targets, confetti over controls, `patchTokenMood` no-op, per-guest relationship text, query drawer not showing the unified statement, docs stale. **Next:** Bet 2 (Cypher hint), Bet 5 (planner mode), then submission polish (deferred to tomorrow, now Dec 9 — worth starting).
+
+---
+
 ## Rules & requirements — VERIFIED from downloaded pages
 
 The user downloaded the Devpost **Overview** and **Rules** pages to
@@ -306,6 +324,7 @@ Build order (each step keeps tests green; no 2nd source of truth):
 - [x] **Bet 1: unified score — DONE (MiniMax)**. `unifiedScoreStatement()` derives one `CALL {…} UNION ALL` statement from `SCORING_RULES`; live Seating score = whole rule set. New `partners-adjacent` (+1). 13–27ms on all levels. Engine-tested.
 - [x] **Bet 3: spatial NEAR — DONE (MiniMax)**. `roundTableLayout()` derives NEAR from real proximity (≤1.2×spacing), not a clique; 4 tables → ring, 8 → 12 edges. Engine-tested.
 - [x] **Bet 4: traits in waves + goals/par/stars/win state — DONE (MiniMax)**. Dove/Tempest/Grapevine wired into waves (new WAVE3), evidence stored (`dampened`/`heated`), `goals.ts` with calm/burn goals + 0–3 stars in localStorage, win/lose verdict headline, mode toggle, confetti on win. Engine-tested. Targets are **starting values, not playtested** (HANDOFF_NOTES §1). Tension preview not built.
+- [x] **Score calibration + two easy levels — DONE (Dec 9)**. Satisfaction points (0 floor, perfect = max), `stranded` removed, "Let It Burn" counts down from zero via `signedScore`, canonical `LEVEL_DEFS` with 5 levels. 92 headless + 78 browser tests green. See the calibration milestone above.
 - [ ] **Bet 2: hint as a Cypher query** ("who should swap?"), sharing the score's brain, inspectable in the drawer.
 - [ ] **Bet 5: planner mode** — CSV import, auto-seat (reuse hint query), export chart + `.rl` store. The 20-pt usefulness story.
 - [ ] Daily seeded wedding + progress map (localStorage — `tft-progress` already exists, so a map is cheap) + gossip column.

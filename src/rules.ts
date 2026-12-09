@@ -2,18 +2,29 @@
 // caption template, in one place (DESIGN.md §2.2, §6). The UI shows these
 // queries in the query drawer; judges can read them.
 //
-// All queries are written against the schema in src/schema.ts and use only
-// forms verified on Relate 1.5.0 WASM (spike/wasm-spike.mjs, tests/rules.test).
-// Undirected social edges are stored a->b once and always matched `-[:TYPE]-`.
+// CALIBRATION (user direction, Dec 8): the Happily Ever After score is a
+// SATISFACTION score. Every rule fires when a constraint is SATISFIABLE and
+// SATISFIED, and awards POSITIVE points. So:
+//   - 0 = nothing satisfied (the floor; never negative in calm mode),
+//   - a perfect arrangement = the maximum possible satisfaction,
+//   - no rule ever penalizes something impossible to avoid.
+// The old "stranded" penalty is gone: it used to subtract 2 for every guest
+// with no friend/family at their table, but 5 of the 8 tutorial guests have NO
+// friend/family edge at all — an unavoidable, unfair penalty. Replaced by
+// "has-company", which only concerns guests who HAVE someone to sit with.
+// Likewise rival pairs earn points when kept apart ("feud-apart"/"ex-apart")
+// instead of being fined when adjacent.
 //
-// A rule query returns rows with `a` and `b` guest ids (and optionally `c`,
-// `tbl`). `weight` is the score contribution PER match. Negative = drama.
+// "Let It Burn" inverts the SIGN of the seating score (count down from 0) —
+// see `signedScore()`. Reception drama stays a separate, nonnegative number.
+//
+// All queries use forms verified on Relate 1.5.0 WASM (spike/probe-satisfaction.mjs).
 
 export interface Rule {
   id: string;
   label: string;
+  /** Positive: points for a satisfied, satisfiable constraint. */
   weight: number;
-  /** Caption template, e.g. "{a} and {b} are feuding, right next to each other." */
   caption: string;
   statement: string;
   params: Record<string, unknown>;
@@ -25,123 +36,93 @@ MATCH (b:Guest)-[:SITS_IN]->(sb:Seat)-[:AT]->(t)
 MATCH (sa)-[:NEXT_TO]-(sb)
 WHERE a.id < b.id`;
 
-/** Two seated guests sharing a table (not necessarily adjacent), deduplicated. */
-const SAME_TABLE = `MATCH (a:Guest)-[:SITS_IN]->(:Seat)-[:AT]->(t:Table)<-[:AT]-(:Seat)<-[:SITS_IN]-(b:Guest)
-WHERE a.id < b.id`;
-
 export const SCORING_RULES: Rule[] = [
   {
-    id: 'feud-adjacent',
-    label: 'Feud, adjacent',
-    weight: -4,
-    caption: '{a} and {b} are feuding — seated side by side.',
-    statement: `${ADJACENT}
-MATCH (a)-[:FEUDS_WITH]-(b)
+    id: 'friends-together',
+    label: 'Friends together',
+    weight: 2,
+    caption: '{a} and {b} are friends, at the same table.',
+    statement: `MATCH (a:Guest)-[:FRIENDS_WITH]-(b:Guest)
+WHERE a.id < b.id
+MATCH (a)-[:SITS_IN]->(:Seat)-[:AT]->(t:Table)<-[:AT]-(:Seat)<-[:SITS_IN]-(b)
 RETURN a.id AS a, b.id AS b, t.id AS tbl
 ORDER BY a, b`,
     params: {},
   },
   {
-    id: 'feud-same-table',
-    label: 'Feud, same table',
-    weight: -2,
-    caption: '{a} and {b} are feuding across the same table.',
-    statement: `${SAME_TABLE}
-MATCH (a)-[:FEUDS_WITH]-(b)
+    id: 'family-together',
+    label: 'Family together',
+    weight: 2,
+    caption: '{a} and {b} are family, at the same table.',
+    statement: `MATCH (a:Guest)-[:FAMILY_OF]-(b:Guest)
+WHERE a.id < b.id
+MATCH (a)-[:SITS_IN]->(:Seat)-[:AT]->(t:Table)<-[:AT]-(:Seat)<-[:SITS_IN]-(b)
 RETURN a.id AS a, b.id AS b, t.id AS tbl
 ORDER BY a, b`,
     params: {},
   },
   {
-    id: 'ex-adjacent',
-    label: 'Exes, adjacent',
-    weight: -3,
-    caption: '{a} and {b} are exes — seated side by side.',
-    statement: `${ADJACENT}
-MATCH (a)-[:EX_OF]-(b)
-RETURN a.id AS a, b.id AS b, t.id AS tbl
-ORDER BY a, b`,
-    params: {},
-  },
-  {
-    id: 'ex-same-table',
-    label: 'Exes, same table',
-    weight: -1,
-    caption: '{a} and {b} are exes sharing a table.',
-    statement: `${SAME_TABLE}
-MATCH (a)-[:EX_OF]-(b)
-RETURN a.id AS a, b.id AS b, t.id AS tbl
-ORDER BY a, b`,
-    params: {},
-  },
-  {
-    id: 'cornered',
-    label: 'Cornered by a debt',
-    weight: -2,
-    caption: '{a} owes {b}, and they are trapped next to each other.',
-    statement: `${ADJACENT}
-MATCH (a)-[:OWES]->(b)
-RETURN a.id AS a, b.id AS b, t.id AS tbl
-ORDER BY a, b`,
-    params: {},
-  },
-  {
-    id: 'split-couple',
-    label: 'Split couple',
-    weight: -5,
-    caption: '{a} and {b} are partners, but not seated together.',
+    id: 'partners-together',
+    label: 'Partners together',
+    weight: 3,
+    caption: '{a} and {b} are partners, at the same table.',
     statement: `MATCH (a:Guest)-[:PARTNER_OF]-(b:Guest)
 WHERE a.id < b.id
-OPTIONAL MATCH (a)-[:SITS_IN]->(sa:Seat)-[:AT]->(t:Table)<-[:AT]-(sb:Seat)<-[:SITS_IN]-(b)
-WITH a, b, t
-WHERE t IS NULL
-RETURN a.id AS a, b.id AS b
+MATCH (a)-[:SITS_IN]->(:Seat)-[:AT]->(t:Table)<-[:AT]-(:Seat)<-[:SITS_IN]-(b)
+RETURN a.id AS a, b.id AS b, t.id AS tbl
 ORDER BY a, b`,
     params: {},
   },
   {
-    id: 'jealousy',
-    label: 'Jealousy',
-    weight: -3,
-    caption: '{a} has a crush on {b}, whose partner {c} is at the same table.',
-    statement: `MATCH (a:Guest)-[:CRUSH_ON]->(b:Guest)-[:PARTNER_OF]-(c:Guest)
-MATCH (a)-[:SITS_IN]->()-[:AT]->(t:Table)<-[:AT]-()<-[:SITS_IN]-(b)
-MATCH (c)-[:SITS_IN]->()-[:AT]->(t)
-RETURN a.id AS a, b.id AS b, c.id AS c, t.id AS tbl
-ORDER BY a, b`,
-    params: {},
-  },
-  {
-    id: 'stranded',
-    label: 'Stranded',
-    weight: -2,
-    caption: '{a} has no friend or family at their table.',
-    statement: `MATCH (g:Guest)-[:SITS_IN]->(:Seat)-[:AT]->(t:Table)
-WHERE NOT EXISTS {
-  MATCH (g)-[:FRIENDS_WITH|FAMILY_OF]-(h:Guest)-[:SITS_IN]->(:Seat)-[:AT]->(t)
-}
+    id: 'has-company',
+    label: 'Good company',
+    weight: 1,
+    caption: '{a} is seated with a friend or family member.',
+    // Satisfiable only: the guest HAS at least one friend/family in the guest
+    // list. Guests with none are exempt — no impossible penalty.
+    statement: `MATCH (g:Guest)
+WHERE EXISTS { MATCH (g)-[:FRIENDS_WITH|FAMILY_OF]-(:Guest) }
+MATCH (g)-[:SITS_IN]->(:Seat)-[:AT]->(t:Table)
+WHERE EXISTS { MATCH (g)-[:FRIENDS_WITH|FAMILY_OF]-(h:Guest)-[:SITS_IN]->(:Seat)-[:AT]->(t) }
 RETURN g.id AS a, t.id AS tbl
 ORDER BY a`,
     params: {},
   },
   {
-    id: 'good-company',
-    label: 'Good company',
-    weight: 1,
-    caption: '{a} and {b} are friends, seated together.',
-    statement: `${ADJACENT}
-MATCH (a)-[:FRIENDS_WITH]-(b)
-RETURN a.id AS a, b.id AS b, t.id AS tbl
+    id: 'feud-apart',
+    label: 'A little space',
+    weight: 3,
+    caption: '{a} and {b} can relax — they are at different tables.',
+    statement: `MATCH (a:Guest)-[:FEUDS_WITH]-(b:Guest)
+WHERE a.id < b.id
+MATCH (a)-[:SITS_IN]->(:Seat)-[:AT]->(ta:Table)
+MATCH (b)-[:SITS_IN]->(:Seat)-[:AT]->(tb:Table)
+WHERE ta.id <> tb.id
+RETURN a.id AS a, b.id AS b, ta.id AS tbl
 ORDER BY a, b`,
     params: {},
   },
   {
-    id: 'partners-adjacent',
-    label: 'Partners, adjacent',
+    id: 'ex-apart',
+    label: 'Diplomatic seating',
+    weight: 2,
+    caption: '{a} and {b} are at different tables. Very civil.',
+    statement: `MATCH (a:Guest)-[:EX_OF]-(b:Guest)
+WHERE a.id < b.id
+MATCH (a)-[:SITS_IN]->(:Seat)-[:AT]->(ta:Table)
+MATCH (b)-[:SITS_IN]->(:Seat)-[:AT]->(tb:Table)
+WHERE ta.id <> tb.id
+RETURN a.id AS a, b.id AS b, ta.id AS tbl
+ORDER BY a, b`,
+    params: {},
+  },
+  {
+    id: 'good-company',
+    label: 'Friendly neighbours',
     weight: 1,
-    caption: '{a} and {b} are partners, seated together.',
+    caption: '{a} and {b} are friends, seated side by side.',
     statement: `${ADJACENT}
-MATCH (a)-[:PARTNER_OF]-(b)
+MATCH (a)-[:FRIENDS_WITH]-(b)
 RETURN a.id AS a, b.id AS b, t.id AS tbl
 ORDER BY a, b`,
     params: {},
@@ -158,30 +139,19 @@ export function ruleScore(rule: Rule, rows: Record<string, unknown>[]): number {
   return rule.weight * rows.length;
 }
 
-/**
- * How each rule's row is projected into the unified result. Every rule's own
- * RETURN/ORDER BY tail is stripped and replaced with this, so the rule
- * PATTERNS live in exactly one place (SCORING_RULES) and the union is derived.
- */
+/** How each rule's row is projected into the unified result. */
 const UNION_RETURN: Record<string, string> = {
-  'feud-adjacent': "a.id AS a, b.id AS b, '' AS c, t.id AS tbl",
-  'feud-same-table': "a.id AS a, b.id AS b, '' AS c, t.id AS tbl",
-  'ex-adjacent': "a.id AS a, b.id AS b, '' AS c, t.id AS tbl",
-  'ex-same-table': "a.id AS a, b.id AS b, '' AS c, t.id AS tbl",
-  'cornered': "a.id AS a, b.id AS b, '' AS c, t.id AS tbl",
-  'split-couple': "a.id AS a, b.id AS b, '' AS c, '' AS tbl",
-  'jealousy': "a.id AS a, b.id AS b, c.id AS c, t.id AS tbl",
-  'stranded': "g.id AS a, '' AS b, '' AS c, t.id AS tbl",
+  'friends-together': 'a.id AS a, b.id AS b, \'\' AS c, t.id AS tbl',
+  'family-together': 'a.id AS a, b.id AS b, \'\' AS c, t.id AS tbl',
+  'partners-together': 'a.id AS a, b.id AS b, \'\' AS c, t.id AS tbl',
+  'has-company': "g.id AS a, '' AS b, '' AS c, t.id AS tbl",
+  'feud-apart': "a.id AS a, b.id AS b, '' AS c, ta.id AS tbl",
+  'ex-apart': "a.id AS a, b.id AS b, '' AS c, ta.id AS tbl",
   'good-company': "a.id AS a, b.id AS b, '' AS c, t.id AS tbl",
-  'partners-adjacent': "a.id AS a, b.id AS b, '' AS c, t.id AS tbl",
 };
 
-/**
- * ONE statement that evaluates every scoring rule (GAMEPLAN bet 1): each rule
- * runs as a `CALL { … }` subquery and the rows are combined with UNION ALL.
- * Returns `rule, a, b, c, tbl` — the live "Seating score" is a fold over these
- * rows, so the number the HUD shows is the whole rule set, not just adjacency.
- */
+/** ONE statement that evaluates every scoring rule (GAMEPLAN bet 1): each rule
+ * runs as a `CALL { … }` subquery and the rows are combined with UNION ALL. */
 export function unifiedScoreStatement(): string {
   const parts = SCORING_RULES.map((r) => {
     const cols = UNION_RETURN[r.id];
@@ -197,10 +167,9 @@ RETURN rule, a, b, c, tbl
 ORDER BY rule, a, b, c`;
 }
 
-/**
- * Compute the live score breakdown from unified-statement rows (one row per
- * rule match). A PURE function, so it is testable headlessly.
- */
+/** Compute the live score breakdown from unified-statement rows. A PURE
+ * function, so it is testable headlessly. Total is the nonnegative
+ * satisfaction sum (0 = nothing satisfied). */
 export interface ScoreLine {
   rule: string;
   caption: string;
@@ -208,7 +177,6 @@ export interface ScoreLine {
   count: number;
   contribution: number;
 }
-
 export interface ScoreBreakdown {
   total: number;
   lines: ScoreLine[];
@@ -231,6 +199,16 @@ export function scoreFromRuleRows(rows: Record<string, unknown>[]): ScoreBreakdo
   const lines = [...byRule.values()].sort((x, y) => x.rule.localeCompare(y.rule));
   const total = lines.reduce((s, l) => s + l.contribution, 0);
   return { total, lines };
+}
+
+/** Mode-aware signed score: calm = positive satisfaction (0 floor),
+ * burn = the same number counted DOWN from zero (negative). */
+export function signedScore(breakdown: ScoreBreakdown, mode: 'calm' | 'burn'): ScoreBreakdown {
+  if (mode === 'calm') return breakdown;
+  return {
+    total: -breakdown.total,
+    lines: breakdown.lines.map((l) => ({ ...l, weight: -l.weight, contribution: -l.contribution })),
+  };
 }
 
 /** The "why did this happen?" chain query (verified). */

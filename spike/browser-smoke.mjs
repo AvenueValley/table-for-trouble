@@ -49,6 +49,13 @@ try {
   log(/venue is ready|seating chart is ready/i.test(status ?? ''), 'engine ready in worker', status ?? '');
   log(/8\/8 seated|· 8 guests/.test(status ?? ''), 'status shows 8 guests', status ?? '');
 
+  // Five levels, including the two easy ones inserted between 8 and 16 guests.
+  const optionValues = await page.locator('#level-select option').evaluateAll(
+    (opts) => opts.map((o) => o.value));
+  log(optionValues.length === 5, 'level picker has 5 levels', optionValues.join(','));
+  log(optionValues[1] === 'easy-1' && optionValues[2] === 'easy-2', 'two easy levels sit between tutorial and mid',
+    optionValues.join(','));
+
   const seats = page.locator('g.seat[data-seat-id]');
   const seatCount = await seats.count();
   log(seatCount === 8, 'tutorial renders 8 seats', String(seatCount));
@@ -129,15 +136,22 @@ try {
   log(await page.locator('#ribbon-legend-rows .legend-row svg path.ribbon-arrow').count() === 2, 'legend shows the two arrowheads');
   const scoreTxt = await page.locator('#total-score').textContent();
   log(/Seating score\s*[+-]?\d+/.test(scoreTxt ?? ''), 'score badge shows the signed seating score', scoreTxt ?? '');
-  // The unified score sees more than adjacency (split couple / stranded).
+  const calmScore = Number((scoreTxt ?? '').match(/([+-]?\d+)/)?.[1] ?? 'NaN');
+  log(Number.isFinite(calmScore) && calmScore >= 0, 'calm seating score has a zero floor (never negative)', String(calmScore));
+  // The unified score sees more than adjacency (satisfaction rules).
   const notes = await page.locator('#sparks').textContent();
-  log(/not seated together|no friend or family/.test(notes ?? ''), 'notes include non-adjacency rules (unified score)', (notes ?? '').slice(0, 120));
+  log(/at the same table|seated with a friend or family|different tables/.test(notes ?? ''),
+    'notes include non-adjacency satisfaction rules (unified score)', (notes ?? '').slice(0, 120));
 
-  // Mode toggle flips the editorial palette and the toggle label.
+  // Mode toggle flips the editorial palette and the toggle label. In "Let It
+  // Burn" the seating score counts DOWN from zero (same magnitude, negative).
   await page.click('#mode-toggle');
   await page.waitForTimeout(100);
   log((await page.locator('#mode-toggle').textContent()) === 'Happily Ever After', 'mode toggle switches back to calm');
   log(await page.evaluate(() => document.documentElement.dataset.goal) === 'let-it-burn', 'Let It Burn sets data-goal');
+  const burnScore = Number(((await page.locator('#total-score').textContent()) ?? '').match(/([+-]?\d+)/)?.[1] ?? 'NaN');
+  log(Number.isFinite(burnScore) && burnScore === -calmScore, 'Let It Burn counts down from zero (sign-inverted score)',
+    `calm ${calmScore} -> burn ${burnScore}`);
   await page.click('#mode-toggle');
 
   // "Selected only" mutes every ribbon until a guest is picked.

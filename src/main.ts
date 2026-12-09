@@ -6,9 +6,7 @@
 // testable). The graph is the only state — everything renders from query results.
 
 import { WasmEngine } from './db/backend.js';
-import { levelById, LEVEL_IDS } from './levels.js';
-import { generateWedding } from './gen.js';
-import type { Wedding } from './schema.js';
+import { LEVEL_DEFS } from './levels.js';
 import { GameController, type ViewSnapshot, type EphemeralState } from './ui/controller.js';
 import {
   buildRoom, patchRoom, patchReception, nearestSeat, levelLabel, patchTokenMood, dropToken, floatChips,
@@ -18,6 +16,7 @@ import { portraitSvg } from './ui/portraits.js';
 import { Sound, type Sfx } from './ui/sound.js';
 import { Confetti } from './ui/confetti.js';
 import { incidentCaption, tableLabel, WAVE_LABELS } from './ui/cascade.js';
+import { signedScore } from './rules.js';
 import type { ReceptionView } from './ui/controller.js';
 import {
   TITLE, SUBTITLE, HOW_TO_PLAY, ENGINE_LINE, LABELS, CONTROLS, STATUS,
@@ -25,12 +24,8 @@ import {
   RIBBON_ORDER, relationshipLabel, TRAIT_ORDER, traitName,
 } from './ui/copy.js';
 
-const LEVELS: { id: string; label: string; wedding: () => Wedding }[] = [
-  { id: 'tutorial', label: 'The Intimate Wedding · 8', wedding: () => levelById('tutorial') },
-  { id: 'mid', label: 'The Complicated Cousins · 16', wedding: () => generateWedding({ seed: 42, guestCount: 16, tableCount: 4, seatsPerTable: 4 }) },
-  { id: 'showpiece', label: 'The Society Wedding · 40', wedding: () => generateWedding({ seed: 7, guestCount: 40, tableCount: 8, seatsPerTable: 5, edgeDensity: 1.6 }) },
-];
-void LEVEL_IDS;
+// Canonical level list shared with the .rl store builder (src/levels.ts).
+const LEVELS = LEVEL_DEFS;
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string): T => document.getElementById(id) as T;
 const status = $('status');
@@ -189,7 +184,10 @@ function renderLobby(view: ViewSnapshot, ui: EphemeralState): void {
 }
 
 function renderScore(view: ViewSnapshot): void {
-  const t = view.score.total;
+  // Calm = positive satisfaction (0 floor); "Let It Burn" inverts the sign so
+  // the same number counts DOWN from zero. The base breakdown stays nonnegative.
+  const signed = signedScore(view.score, view.goal.mode);
+  const t = signed.total;
   scoreEl.textContent = '';
   const lbl = document.createElement('span');
   lbl.className = 'lbl';
@@ -212,18 +210,23 @@ function renderScore(view: ViewSnapshot): void {
     e.textContent = STATUS.noNotes;
     sparksEl.appendChild(e);
   }
+  const burn = view.goal.mode === 'burn';
   const bad = new Set<string>();
   const good = new Set<string>();
   for (const s of view.sparks) {
+    // Display sign flips in Let It Burn (count down); mood/sound follow the
+    // underlying satisfaction (a good pairing is still a good pairing).
+    const dw = burn ? -s.weight : s.weight;
     const div = document.createElement('div');
-    div.className = `spark ${s.weight < 0 ? 'neg' : s.weight > 0 ? 'pos' : 'neutral'}`;
+    div.className = `spark ${dw < 0 ? 'neg' : dw > 0 ? 'pos' : 'neutral'}`;
     const w = document.createElement('span');
     w.className = 'w';
-    w.textContent = `${s.weight > 0 ? '+' : ''}${s.weight}`;
+    w.textContent = `${dw > 0 ? '+' : ''}${dw}`;
     const text = document.createElement('span');
     text.textContent = s.caption;
     div.append(w, text);
     sparksEl.appendChild(div);
+    // Mood on the board is about satisfaction, not the inverted display sign.
     if (s.weight < 0) { bad.add(s.a); if (s.b) bad.add(s.b); }
     else if (s.weight > 0) { good.add(s.a); if (s.b) good.add(s.b); }
   }
@@ -259,13 +262,14 @@ function renderScore(view: ViewSnapshot): void {
       seen.add(key);
       const x = pb ? (pa.x + pb.x) / 2 : pa.x;
       const y = pb ? (pa.y + pb.y) / 2 : pa.y;
-      chips.push({ x, y: y - 6, text: `${s.weight > 0 ? '+' : ''}${s.weight}`, neg: s.weight < 0 });
+      const dw = burn ? -s.weight : s.weight;
+      chips.push({ x, y: y - 6, text: `${dw > 0 ? '+' : ''}${dw}`, neg: dw < 0 });
     }
     if (chips.length) floatChips(nodes, chips);
-    // Sound: the drop, then the verdict on the pairing.
+    // Sound: the drop, then the verdict on the pairing (satisfaction-based,
+    // not the inverted display sign — a good pairing still clinks in burn mode).
     sound.play('drop');
-    if (chips.some((c) => c.neg)) later('bad', 90);
-    else if (chips.length) later('good', 90);
+    if (chips.length) later('good', 90);
     justMoved.clear();
   }
 }

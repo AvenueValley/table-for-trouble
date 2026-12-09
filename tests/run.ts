@@ -10,8 +10,8 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { Envelope } from '../src/schema.js';
 import { seedStatements, VERIFY_SEED, MOVE_GUEST } from '../src/db/seed.js';
-import { SCORING_RULES, WHY_CHAIN, scoreFromRuleRows, unifiedScoreStatement } from '../src/rules.js';
-import { levelById } from '../src/levels.js';
+import { SCORING_RULES, WHY_CHAIN, scoreFromRuleRows, unifiedScoreStatement, signedScore } from '../src/rules.js';
+import { levelById, LEVEL_DEFS } from '../src/levels.js';
 import { roundTableLayout } from '../src/schema.js';
 import { goalFor, starsFor } from '../src/ui/goals.js';
 import { generateWedding } from '../src/gen.js';
@@ -179,7 +179,8 @@ MATCH (g:Guest {id:'g1'}) CREATE (i0)-[:INVOLVES]->(g)`);
   ok('UI SCORE_UNION has no error', scoreRows.error === null, scoreRows.error ?? '');
   ok('UI SCORE_UNION evaluates every rule (one statement)', scoreRows.rows.length > 0 &&
     scoreRows.rows.every((r) => typeof r['rule'] === 'string'), JSON.stringify(scoreRows.rows.slice(0, 2)));
-  ok('UI SCORE_UNION sees non-adjacency rules', scoreRows.rows.some((r) => r['rule'] === 'stranded' || r['rule'] === 'split-couple'),
+  ok('UI SCORE_UNION sees non-adjacency rules', scoreRows.rows.some((r) =>
+    ['has-company', 'friends-together', 'family-together', 'partners-together', 'feud-apart', 'ex-apart'].includes(String(r['rule']))),
     JSON.stringify(scoreRows.rows.map((r) => r['rule'])));
   ok('unified statement is derived from SCORING_RULES', SCORE_UNION === unifiedScoreStatement() &&
     SCORING_RULES.every((r) => SCORE_UNION.includes(`'${r.id}' AS rule`)));
@@ -370,6 +371,65 @@ MATCH (g:Guest {id:'g1'}) CREATE (i0)-[:INVOLVES]->(g)`);
     const firsts = w.guests.map((g) => g.name.split(' ')[0]);
     ok(`${opts.guestCount} guests: every first name is unique`, new Set(firsts).size === firsts.length,
       firsts.join(' '));
+  }
+}
+
+// --- 14. Score calibration (user direction: 0 floor, no impossible penalties) -
+{
+  // Every rule must be a SATISFIABLE, SATISFIED constraint worth positive points.
+  ok('all rules have positive weights (satisfaction points)',
+    SCORING_RULES.every((r) => r.weight > 0),
+    JSON.stringify(SCORING_RULES.map((r) => [r.id, r.weight])));
+  ok('no old unfair "stranded" penalty rule', !SCORING_RULES.some((r) => r.id === 'stranded'));
+  ok('has-company is satisfiable-only (mentions friend/family existence)',
+    SCORING_RULES.find((r) => r.id === 'has-company')!.statement.includes('EXISTS { MATCH (g)-[:FRIENDS_WITH|FAMILY_OF]'),
+    '');
+
+  const { db, run } = freshDb();
+  seed(db, levelById('tutorial'));
+  const env = run(SCORE_UNION);
+  const base = scoreFromRuleRows(env.rows);
+  ok('calm satisfaction score is never negative', base.total >= 0, String(base.total));
+  ok('every line contribution is nonnegative', base.lines.every((l) => l.contribution >= 0));
+
+  // Burn mode counts DOWN from zero: same magnitude, opposite sign.
+  const burn = signedScore(base, 'burn');
+  ok('burn sign-inverts the total', burn.total === -base.total, `${base.total} -> ${burn.total}`);
+  ok('burn sign-inverts every line', burn.lines.every((l, i) => l.contribution === -base.lines[i]!.contribution));
+  ok('calm is unchanged', signedScore(base, 'calm').total === base.total);
+
+  // The tutorial has 5 guests with NO friend/family edge. has-company must
+  // never fire for them (no impossible penalty).
+  const noFriends = run(`MATCH (g:Guest) WHERE NOT EXISTS { MATCH (g)-[:FRIENDS_WITH|FAMILY_OF]-(:Guest) }
+RETURN g.id AS id ORDER BY id`);
+  const companyRows = env.rows.filter((r) => r['rule'] === 'has-company').map((r) => String(r['a']));
+  const unfair = companyRows.filter((id) => noFriends.rows.some((r) => String(r['id']) === id));
+  ok('no has-company penalty for guests with no friends/family', unfair.length === 0, unfair.join(','));
+  db.free();
+}
+
+// --- 15. Two easy levels are gentle with a reachable zero-drama arrangement -
+{
+  const WAVES = [CLEAR_CASCADE, WAVE0, WAVE1, WAVE2, WAVE3, NORMALIZE_SEQ];
+  const dramaOf = (d: ReturnType<typeof freshDb>['db']) => {
+    for (const s of WAVES) d.execute(s, null);
+    const tl = JSON.parse(d.execute(TIMELINE, null)) as Envelope;
+    return tl.rows.reduce((s, r) => s + Number(r['severity']), 0);
+  };
+  for (const [id, seed, n] of [['easy-1', 30, 10], ['easy-2', 36, 12]] as const) {
+    const w = generateWedding({ seed, guestCount: n, tableCount: 3, seatsPerTable: 4, edgeDensity: 1.0 });
+    const neg = w.social.filter((e) => ['FEUDS_WITH', 'EX_OF', 'OWES', 'CRUSH_ON'].includes(e.type)).length;
+    const pos = w.social.filter((e) => ['FRIENDS_WITH', 'FAMILY_OF', 'PARTNER_OF'].includes(e.type)).length;
+    ok(`${id}: mostly satisfiable positive constraints`, pos > neg, `pos=${pos} neg=${neg}`);
+    ok(`${id}: few conflict edges`, neg <= 3, String(neg));
+    const def = LEVEL_DEFS.find((l) => l.id === id);
+    ok(`${id} is in the canonical level list`, def !== undefined && def.wedding().guests.length === n);
+    // A zero-drama arrangement is reachable (verified by the seed search).
+    const { db } = freshDb();
+    for (const s of seedStatements(w)) db.execute(s.statement, JSON.stringify(s.params));
+    const d0 = dramaOf(db);
+    ok(`${id}: initial seating is gentle`, d0 <= 1, String(d0));
+    db.free();
   }
 }
 

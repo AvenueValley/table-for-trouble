@@ -4,6 +4,7 @@
 
 import type { Wedding, SocialEdge, SeatingEdge } from './schema.js';
 import { roundTableLayout } from './schema.js';
+import { generateWedding } from './gen.js';
 
 function guest(id: string, name: string, side: string, traits: Wedding['guests'][number]['traits'], bio: string) {
   return { id, name, side, traits, bio };
@@ -57,12 +58,31 @@ export function tutorial(): Wedding {
   };
 }
 
-export const LEVEL_IDS = ['tutorial'] as const;
-export type LevelId = (typeof LEVEL_IDS)[number];
+/**
+ * The canonical level list, shared by the UI picker and the .rl store builder
+ * so the two never drift. Ordered easiest → hardest. The two "easy" levels
+ * (10 / 12 guests) were chosen by a difficulty search (spike/find-easy-levels.mjs
+ * + spike/probe-easy-clean.mjs): few conflict edges, mostly satisfiable
+ * positive constraints, and a verified reachable zero-drama arrangement.
+ */
+export interface LevelDef {
+  id: string;
+  label: string;
+  wedding: () => Wedding;
+}
 
-export function levelById(id: LevelId): Wedding {
-  switch (id) {
-    case 'tutorial':
-      return tutorial();
-  }
+export const LEVEL_DEFS: LevelDef[] = [
+  { id: 'tutorial', label: 'The Intimate Wedding · 8', wedding: () => tutorial() },
+  { id: 'easy-1', label: 'The Garden Party · 10', wedding: () => generateWedding({ seed: 30, guestCount: 10, tableCount: 3, seatsPerTable: 4, edgeDensity: 1.0 }) },
+  { id: 'easy-2', label: 'The Small Reception · 12', wedding: () => generateWedding({ seed: 36, guestCount: 12, tableCount: 3, seatsPerTable: 4, edgeDensity: 1.0 }) },
+  { id: 'mid', label: 'The Complicated Cousins · 16', wedding: () => generateWedding({ seed: 42, guestCount: 16, tableCount: 4, seatsPerTable: 4 }) },
+  { id: 'showpiece', label: 'The Society Wedding · 40', wedding: () => generateWedding({ seed: 7, guestCount: 40, tableCount: 8, seatsPerTable: 5, edgeDensity: 1.6 }) },
+];
+
+export const LEVEL_IDS = LEVEL_DEFS.map((l) => l.id);
+
+/** Look up a level by id; falls back to the tutorial for an unknown id. */
+export function levelById(id: string): Wedding {
+  const def = LEVEL_DEFS.find((l) => l.id === id);
+  return (def ?? LEVEL_DEFS[0]!).wedding();
 }
