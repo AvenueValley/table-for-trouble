@@ -38,6 +38,22 @@ page.on('pageerror', (e) => consoleErrors.push(String(e)));
 
 try {
   await page.goto(URL, { waitUntil: 'load' });
+  const help = page.getByRole('dialog', { name: 'You’re on seating duty.' });
+  const helpToggle = page.getByRole('button', { name: 'How to play' });
+  const helpClose = help.getByRole('button', { name: 'Take your seats' });
+  log(await help.isVisible(), 'first visit opens the invitation');
+  log(await help.locator('svg.help-chart').isVisible() && await help.locator('ol li').count() === 3 &&
+    await help.getByText('Let It Burn', { exact: true }).isVisible(), 'invitation illustrates the chart and explains both goals in three steps');
+  log(await helpClose.evaluate((el) => document.activeElement === el), 'invitation focuses its dismiss button');
+  await page.keyboard.press('Tab');
+  log(await page.evaluate(() => document.activeElement === document.body ||
+    document.getElementById('game-help').contains(document.activeElement)), 'Tab does not focus the game behind the modal');
+  await helpClose.click();
+  await page.waitForFunction(() => document.activeElement === document.getElementById('help-toggle'));
+  log(await help.isHidden() && await page.evaluate(() => localStorage.getItem('tft-help-seen') === '1'),
+    'dismissing the invitation persists and returns focus to the question mark');
+  await page.reload({ waitUntil: 'load' });
+  log(await help.isHidden(), 'invitation stays dismissed after reload');
   // Wait for the ROOM to be built (not just data-state=ready, which is set on
   // the first busy render before seeding/room-build completes).
   await page.waitForFunction(
@@ -48,6 +64,13 @@ try {
   const status = await page.locator('#status').textContent();
   log(/venue is ready|seating chart is ready/i.test(status ?? ''), 'engine ready in worker', status ?? '');
   log(/8\/8 seated|· 8 guests/.test(status ?? ''), 'status shows 8 guests', status ?? '');
+  const initialStart = await page.locator('#start-reception').boundingBox();
+  log(initialStart !== null && initialStart.y >= 0 && initialStart.y + initialStart.height <= 900 &&
+    initialStart.x >= 0 && initialStart.x + initialStart.width <= 1280 && await page.evaluate(() => scrollY === 0),
+    'start button is fully in the initial desktop viewport', JSON.stringify(initialStart));
+  log(await page.evaluate(() => document.getElementById('status').getAttribute('aria-live') === 'polite' &&
+    !document.getElementById('status').contains(document.getElementById('start-reception'))),
+    'status live region excludes reception controls');
 
   // Five levels, including the two easy ones inserted between 8 and 16 guests.
   const optionValues = await page.locator('#level-select option').evaluateAll(
@@ -104,6 +127,10 @@ try {
   log(await page.locator('#ribbon-legend-rows .legend-row').count() === 7, 'ribbon key shows all 7 relationships', String(await page.locator('#ribbon-legend-rows .legend-row').count()));
   const traitNames = await page.locator('#trait-legend-rows .tn').allTextContents();
   log(traitNames.join(', ') === 'Peacemaker, Correspondent, Hothead', 'guest personality legend shows the three revised trait names');
+  log(await page.locator('#seal-hothead path').count() === 1 &&
+    await page.locator('.trait-badge[aria-label="Hothead"][href="#seal-hothead"]').count() === 1 &&
+    await page.locator('#trait-legend-rows use[href="#seal-hothead"]').count() === 1,
+    'board and legend share the Hothead icon');
   log(await page.locator('.trait-badge').count() === 3, 'trait seals render on place cards', String(await page.locator('.trait-badge').count()));
   log(await page.evaluate(() => document.fonts.check('16px "TFT Serif"')), 'self-hosted TFT Serif font loads (no network)');
   const fonts = await page.evaluate(() => ['TFT Display', 'TFT Round', 'TFT Hand'].map((f) => document.fonts.check(`16px "${f}"`)));
@@ -171,6 +198,8 @@ try {
   // Lobby is empty when all 8 are seated, so select via a seated token instead.
   const g1 = page.locator('.guest-token[data-guest-id="g1"]');
   await g1.click();
+  log(await page.locator('#selection-hint').textContent() === 'Seating Ada. Choose a seat.',
+    'selection hint allows any seat, including an occupied one');
   await page.evaluate(() => {
     const s = document.querySelector('g.seat[data-seat-id="s1"]');
     window.__sameNode = s?.dataset.marker === 'keepme';
@@ -228,6 +257,21 @@ try {
   const lobbyGuest = await page.locator('.lobby-chip').first().getAttribute('data-guest-id');
   log(draggedSeated === 1, 'drag landed g2 in seat s5', String(draggedSeated));
   log(lobbyGuest !== null && lobbyGuest !== 'g2', 'previous occupant bumped to lobby', String(lobbyGuest));
+  log(await page.locator('.guest-token.selected, .lobby-chip.selected').count() === 0, 'drag clears guest selection');
+
+  // A seated-to-seated drag swaps once; the next click selects instead of moving g2 again.
+  const swapFrom = await target.boundingBox();
+  const swapTo = await page.locator('g.seat[data-seat-id="s3"] .seat-circle').boundingBox();
+  await page.mouse.move(swapFrom.x + swapFrom.width / 2, swapFrom.y + swapFrom.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(swapTo.x + swapTo.width / 2, swapTo.y + swapTo.height / 2, { steps: 8 });
+  await page.mouse.up();
+  await page.waitForSelector('.guest-token[data-guest-id="g2"][data-seat-id="s3"]');
+  const nextGuest = page.locator('.guest-token[data-seat-id="s5"]');
+  await nextGuest.click();
+  log(await nextGuest.evaluate((el) => el.classList.contains('selected')) &&
+    await page.locator('.guest-token[data-guest-id="g2"][data-seat-id="s3"]').count() === 1,
+    'first click after a drag swap selects without swapping again');
 
   // ---- Reception cascade (the payoff) -------------------------------------
   // Reset to the pristine tutorial seating first (the drag tests above changed
@@ -251,8 +295,20 @@ try {
   log(await page.locator('#beat .beat-who .pt-svg').count() >= 2, 'beat card shows the people involved');
   log(await page.locator('#reception-controls').isVisible(), 'reception controls appear');
   log(await page.locator('#start-reception').isHidden(), 'start button hidden during reception');
+  log(await page.locator('#play-pause').evaluate((el) => document.activeElement === el),
+    'focus moves to replay controls when the start button disappears');
   log(await page.locator('svg.room.reception-active').count() === 1, 'room enters reception spotlight mode');
   log(await page.locator('.guest-token.beat-guest').count() > 0, 'involved guests highlighted on the beat');
+  await page.setViewportSize({ width: 420, height: 900 });
+  const narrowControls = await page.evaluate(() => {
+    const controls = [...document.querySelectorAll('#reception-controls button')].filter((el) => !el.hidden);
+    return document.documentElement.scrollWidth <= innerWidth && controls.every((el) => {
+      const rect = el.getBoundingClientRect();
+      return rect.left >= 0 && rect.right <= innerWidth && rect.width >= 24 && rect.height >= 24;
+    });
+  });
+  log(narrowControls, 'replay controls wrap within a narrow viewport with usable targets');
+  await page.setViewportSize({ width: 1280, height: 900 });
 
   // A screenshot of the active cascade beat, for the demo video.
   await page.screenshot({ path: 'spike/cascade-screenshot.png', fullPage: true });
@@ -322,6 +378,9 @@ try {
   log(await page.locator('#start-reception').isVisible(), 'back-to-seating returns the start button');
   log(await page.locator('svg.room.reception-active').count() === 0, 'back-to-seating clears the spotlight');
   log(await page.locator('#results').isHidden(), 'back-to-seating hides results');
+  await page.waitForFunction(() => document.activeElement === document.getElementById('start-reception'));
+  log(await page.locator('#start-reception').evaluate((el) => document.activeElement === el),
+    'focus returns to the start button after adjusting the chart');
 
   // Level switch: rebuild room with 16 seats, no console errors.
   await page.selectOption('#level-select', 'mid');
@@ -376,6 +435,45 @@ try {
   // Capture a screenshot for the demo/video later.
   await page.screenshot({ path: 'spike/ui-screenshot.png', fullPage: true });
   console.log('  (screenshot: spike/ui-screenshot.png)');
+
+  for (const colorScheme of ['light', 'dark']) {
+    await page.emulateMedia({ colorScheme });
+    const badge = await page.locator('#lobby-count').evaluate((el) => getComputedStyle(el).color);
+    log(badge === 'rgb(59, 35, 48)', `yellow lobby badge has dark text in ${colorScheme} mode`, badge);
+  }
+  await page.emulateMedia({ colorScheme: null });
+
+  await page.setViewportSize({ width: 420, height: 900 });
+  await page.evaluate(() => window.scrollTo(0, 0));
+  const narrowLayout = await page.evaluate(() => {
+    const reception = document.getElementById('reception').getBoundingClientRect();
+    const start = document.getElementById('start-reception').getBoundingClientRect();
+    const board = document.getElementById('board').getBoundingClientRect();
+    return { fits: start.left >= 0 && start.right <= innerWidth && document.documentElement.scrollWidth <= innerWidth,
+      aboveBoard: reception.bottom <= board.top };
+  });
+  log(narrowLayout.fits && narrowLayout.aboveBoard, 'narrow reception strip wraps without horizontal overflow or covering the board', JSON.stringify(narrowLayout));
+
+  await page.locator('#mode-toggle').click();
+  await page.locator('.guest-token[data-guest-id="g1"]').click();
+  const seatingBeforeHelp = await tokens.evaluateAll((els) => els.map((el) => [el.dataset.guestId, el.dataset.seatId]));
+  const hintBeforeHelp = await page.locator('#selection-hint').textContent();
+  await page.setViewportSize({ width: 320, height: 480 });
+  await helpToggle.focus();
+  await page.keyboard.press('Enter');
+  const narrowHelp = await help.evaluate((el) => {
+    const rect = el.getBoundingClientRect();
+    return rect.top >= 0 && rect.bottom <= innerHeight && rect.left >= 0 && rect.right <= innerWidth &&
+      el.scrollWidth <= el.clientWidth;
+  });
+  log(narrowHelp, 'question mark opens an invitation that fits a narrow viewport');
+  await page.keyboard.press('Escape');
+  await page.waitForFunction(() => document.activeElement === document.getElementById('help-toggle'));
+  log(await help.isHidden(), 'Escape closes help and restores focus');
+  log(await page.locator('#mode-toggle').getAttribute('aria-pressed') === 'true' && !!hintBeforeHelp &&
+    await page.locator('#selection-hint').textContent() === hintBeforeHelp &&
+    JSON.stringify(await tokens.evaluateAll((els) => els.map((el) => [el.dataset.guestId, el.dataset.seatId]))) === JSON.stringify(seatingBeforeHelp),
+    'reopening help preserves mode, seating, and selection');
 } catch (e) {
   log(false, 'smoke test threw', String(e?.stack ?? e));
 } finally {

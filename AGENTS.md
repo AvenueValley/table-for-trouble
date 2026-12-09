@@ -42,8 +42,8 @@ make build                         # tsc → build/ → public/app/, copies publ
 make dev                           # static server at http://localhost:8000
 make check                         # tsc --noEmit
 make lint                          # oxlint
-make test                          # 92/92 headless WASM tests (tests/run.ts)
-node spike/browser-smoke.mjs       # 78/78 Playwright browser tests
+make test                          # 95/95 headless WASM tests (tests/run.ts)
+node spike/browser-smoke.mjs       # 99/99 Playwright browser tests
 make stores                        # rebuild committed .rl stores (NOT byte-deterministic)
 ```
 
@@ -81,11 +81,8 @@ dev-only) uses a cached Chromium binary; `spike/browser-smoke.mjs` and
 
 ## Current status
 
-Everything green at HEAD `ba4281f`: `make build`, `make check`, `make lint`,
-92/92 headless, 78/78 browser, zero console errors. Five levels; the score
-was just calibrated (satisfaction points, no impossible penalties) and two
-easy levels added. **Submission polish is deferred and now due**: README in
-the prescribed template (see `DESIGN.md` §10), `relate` GitHub topic tag,
-open-source license, AI-use/third-party-tools statement, ≤2-min video or
-demo link + screenshots. Then Bet 2 (Cypher hint) and Bet 5 (planner mode).
-Priorities and open concerns are in `LOG.md`.
+The latest handoff commit includes the recent UI work; see `LOG.md`'s handoff
+snapshot and last reported verification (95 headless / 99 browser). Five levels
+are playable; the hint, planner mode and submission materials remain open.
+Playtest and agree priorities with the user; the verified deadline is Dec 11,
+6pm PST. `LOG.md` has the detailed checklist.

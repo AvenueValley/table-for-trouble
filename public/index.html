@@ -29,11 +29,27 @@
             <path class="mute" d="M15.5 9.5l5 5M20.5 9.5l-5 5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>
           </svg>
         </button>
+        <button id="help-toggle" class="help-toggle" type="button" aria-haspopup="dialog" aria-controls="game-help">?</button>
       </div>
     </header>
 
     <main>
-      <div id="status" class="status" aria-live="polite">Unfolding the seating chart…</div>
+      <section id="reception" class="panel reception" aria-label="The reception">
+        <div class="reception-head">
+          <div id="status" class="status" aria-live="polite">Unfolding the seating chart…</div>
+          <button id="start-reception" class="btn primary" type="button">Begin the reception</button>
+          <div id="reception-controls" class="reception-controls" hidden>
+            <button id="play-pause" class="btn" type="button">Play</button>
+            <button id="step-btn" class="btn" type="button">Next incident ›</button>
+            <button id="skip-btn" class="btn" type="button">Read the morning after ››</button>
+            <button id="why-btn" class="btn" type="button">Trace this incident</button>
+            <button id="back-btn" class="btn" type="button">← Adjust the place cards</button>
+          </div>
+        </div>
+        <div id="beat" class="beat"></div>
+        <div id="why-panel" class="why-panel" hidden></div>
+        <div id="results" class="results" hidden></div>
+      </section>
 
       <div class="game-grid">
         <section class="panel lobby-panel" aria-label="Guest lobby">
@@ -75,23 +91,6 @@
         </section>
       </div>
 
-      <!-- Reception: the game's payoff. -->
-      <section id="reception" class="panel reception" aria-label="The reception">
-        <div class="reception-head">
-          <button id="start-reception" class="btn primary" type="button">Begin the reception</button>
-          <div id="reception-controls" class="reception-controls" hidden>
-            <button id="play-pause" class="btn" type="button">Play</button>
-            <button id="step-btn" class="btn" type="button">Next incident ›</button>
-            <button id="skip-btn" class="btn" type="button">Read the morning after ››</button>
-            <button id="why-btn" class="btn" type="button">Trace this incident</button>
-            <button id="back-btn" class="btn" type="button">← Adjust the place cards</button>
-          </div>
-        </div>
-        <div id="beat" class="beat"></div>
-        <div id="why-panel" class="why-panel" hidden></div>
-        <div id="results" class="results" hidden></div>
-      </section>
-
       <!-- Full-width query drawer: "Behind the chart", below the play surface. -->
       <section class="panel engine-room" aria-label="Behind the chart">
         <details id="queries-drawer">
@@ -101,6 +100,39 @@
         </details>
       </section>
     </main>
+
+    <dialog id="game-help" class="panel game-help" aria-labelledby="help-title">
+      <h2 id="help-title"></h2>
+      <p class="help-intro"></p>
+      <div class="help-body">
+        <svg class="help-chart" viewBox="0 0 240 142" aria-hidden="true">
+          <rect class="help-floor" x="3" y="3" width="234" height="136" rx="15"/>
+          <g class="help-table">
+            <circle cx="66" cy="75" r="35"/><circle cx="174" cy="75" r="35"/>
+          </g>
+          <path class="help-feud" d="M39 47l45 55"/>
+          <path class="help-trail" d="M102 100q26 16 51-9"/>
+          <path class="help-arrow" d="m145 91 9-2-2 9"/>
+          <g class="help-guest" transform="translate(39 45)">
+            <circle r="15"/><path d="M-6 5q6-5 12 0M-5-3h1m8 0h1"/><rect x="-15" y="13" width="30" height="8" rx="3"/>
+          </g>
+          <g class="help-guest" transform="translate(85 104)">
+            <circle r="15"/><path d="M-6 5h12M-5-3h1m8 0h1"/><rect x="-15" y="13" width="30" height="8" rx="3"/>
+          </g>
+          <g class="help-guest" transform="translate(187 44)">
+            <circle r="15"/><path d="M-6 3q6 7 12 0M-5-3h1m8 0h1"/><rect x="-15" y="13" width="30" height="8" rx="3"/>
+          </g>
+          <g class="help-gossip">
+            <path d="M165 82q-8 0-8-8t8-8h32q8 0 8 8t-8 8h-16l-9 7v-7z"/>
+            <path d="M172 74h1m8 0h1m8 0h1"/>
+          </g>
+        </svg>
+        <ol class="help-steps"></ol>
+      </div>
+      <form method="dialog">
+        <button id="help-close" class="btn primary" autofocus></button>
+      </form>
+    </dialog>
 
     <!-- Drag ghost lives OUTSIDE the rendered tree so re-renders can't replace it. -->
     <div id="drag-layer" class="drag-layer" aria-hidden="true"></div>

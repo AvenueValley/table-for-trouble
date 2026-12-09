@@ -3,15 +3,12 @@
 Tracks completed work, decisions, concerns/open questions, and the TODO list.
 Evolving document; the design doc (`DESIGN.md`) is the spec, this is the ledger.
 
-> **HANDOFF (Dec 9):** the user is continuing the game work with another agent.
-> Read `AGENTS.md` first (it points here). Current HEAD `ba4281f`, working tree
-> clean. Everything green: `make build`, `make check`, `make lint`, `make test`
-> (92/92), `node spike/browser-smoke.mjs` (78/78). See "Where we are / what's
-> next" just below the Context section, and the TODO near the bottom. Recent
-> work: score calibration (satisfaction points, 0 floor, "Let It Burn" counts
-> down) + two easy levels, by the regular agent; before that, MiniMax M4's
-> "Toy Reception" visual identity + Bet 1/3/4. Submission polish (README,
-> topic tag, license, video) is still deferred and is now due.
+> **HANDOFF (Dec 9):** the user is continuing with another agent. Read
+> `AGENTS.md`, then the snapshot and TODO below. The latest handoff commit
+> includes the UI work described in the snapshot. At the last implementation
+> pass the previous agent reported `make build`, `make check`, `make lint`,
+> 95/95 headless and 99/99 browser checks passing; this handoff did not rerun
+> them. Submission materials and the hint/planner features remain open.
 
 ## Where we are / what's next (handoff snapshot)
 
@@ -27,14 +24,33 @@ Evolving document; the design doc (`DESIGN.md`) is the spec, this is the ledger.
 - **Key files:** `src/ui/` (controller, render, queries, cascade, copy, goals,
   portraits, sound, confetti), `src/rules.ts` (SCORING_RULES + unified statement
   + signedScore), `src/db/` (adapter), `public/` (style.css, index.html, fonts/),
-  `spike/browser-smoke.mjs` (78 Playwright assertions), `tests/run.ts` (95
-  headless WASM assertions).
-- **Do next:** Bet 2 (Cypher hint "who should swap?"), Bet 5 (planner mode —
-  the 20-pt usefulness story), then the deferred submission polish. Cheap
-  high-value cleanups in the review's open concerns (below):
-  40 guests @420px hit targets, confetti over controls,
-  `patchTokenMood()` no-op, per-guest relationship text, query drawer not
-  showing the unified statement. **None blocking.**
+  `spike/browser-smoke.mjs` (last reported 99 browser assertions), and
+  `tests/run.ts` (last reported 95 headless assertions).
+- **Recent UI work after `513b554`:** drag completion/cancellation clears
+  selection; Hothead gets a 💢-style SVG icon; gold badges get dark text;
+  the selection hint says “Choose a seat”; the reception/status strip moves
+  above the board with phase-appropriate focus; first-visit help is an
+  illustrated native dialog with `?` reopening it and `tft-help-seen` in
+  localStorage. Tests and `spike/shots.mjs` cover/accommodate these changes.
+  The smoke runs refreshed the tracked `spike/cascade-screenshot.png` and
+  `spike/ui-screenshot.png`, included in the handoff commit. The subtitle and
+  incident copy plus `CANDIDATES.md` were committed in `513b554`.
+- **Next, subject to the user's priorities:** playtest the current loop and
+  goal thresholds, especially whether cascades are predictable; decide a
+  realistic scope for planner mode (Bet 5) and the inspectable Cypher swap hint
+  (Bet 2); reserve time for submission. A hint using the seating score must not
+  promise reduced reception drama unless it actually evaluates the cascade.
+  Remaining accessibility gaps include 40-guest phone hit targets (the text
+  seat picker was never built) and a textual per-guest relationship list.
+  Other concerns include confetti over controls, `patchTokenMood()` being a
+  no-op, and the drawer not showing the unified score statement.
+- **Submission:** no `README.md` or project license yet. The verified checklist
+  calls for the prescribed README, public repo with `relate` topic, disclosure
+  of Relate capabilities / third-party tools / significant AI use, and an
+  accessible ≤2-minute demo video. Five committed `.rl` stores exist, but their
+  CLI round-trip is not verified. Deadline Dec 11, 6pm PST (Dec 12 02:00 UTC).
+  Earlier README deferral was to avoid rewriting it; confirm priority with the
+  user before starting new submission or feature work.
 - **Hard rules:** no network after load / no CDN / no external images; no
   bundler (the Relate WASM glue in `public/relate/` must stay static); never
   `innerHTML` the board (patch-only, stable DOM nodes); self-hosted OFL fonts;
@@ -46,6 +62,8 @@ Evolving document; the design doc (`DESIGN.md`) is the spec, this is the ledger.
 
 | Hash | Subject | What |
 | --- | --- | --- |
+| `513b554` | `feat(ui): sharpen the wedding reception copy` | Subtitle, incident copy and trait labels; `CANDIDATES.md` records the brainstorm. |
+| `6e8e7b6` | `docs: AGENTS.md + LOG.md handoff for the next agent` | Previous handoff. |
 | `ba4281f` | `docs(log): record calibration commit in ledger` | Ledger upkeep. |
 | `b72667d` | `feat(game): satisfaction-point score calibration + two easy levels` | User's game-design priorities. 92 headless + 78 browser. See calibration milestone. *(Same tree as a dangling `df34b53` from another session — the other agent re-committed identical content; use `b72667d` as the reachable hash.)* |
 | `63d26ab` | `docs(log): independent review of MiniMax M4's visual redesign` | My independent verification of the redesign; open concerns logged. |
@@ -66,6 +84,10 @@ Evolving document; the design doc (`DESIGN.md`) is the spec, this is the ledger.
 
 ## Context
 
+- **First-visit help:** an illustrated invitation explains seating, ribbons, the reception, and both drama goals. Dismissal is remembered locally; the masthead question mark reopens the invitation without changing the game.
+- **Reception strip:** moved status, start/replay controls, incident and results above the game grid so the main action is visible without scrolling on desktop; status announcements remain separate and focus follows the phase controls.
+- **Selection hint:** says “Choose a seat” rather than “Choose an open seat”; occupied seats can be chosen for a swap or to bump a guest to the lobby.
+- **UI polish:** dragging clears the guest selection on drop or cancel, Hotheads use a hand-drawn SVG anger mark on the board and in the legend, and gold badges and place cards keep dark text in both themes.
 - **Incident copy revised:** the picks from `CANDIDATES.md` and follow-up discussion are in `src/ui/copy.ts`. The same-table wave is now “An Interested Party”; guest traits are Peacemaker, Hothead, and Correspondent. Taking-sides captions no longer guess an ally; the replay shows both trait effects when both apply and shows the Hothead aside when a hothead takes a side. No change to the graph rules or trait enums. Build, type check, lint, 95 headless and 78 browser assertions passed.
 - **Masthead subtitle revised:** “You seat them. They take it personally.” Keeps the player's action up front and makes the guests' reaction the joke. Updated the browser assertion and `VISUAL_REVIEW.md` §0.2.
 - **Score calibration + easy levels DONE (Dec 9):** user's top game-design priorities. Rewrote `SCORING_RULES` as **satisfaction points** (all positive; a rule fires only when a satisfiable constraint is satisfied), so **calm Seating score has a 0 floor and a perfect arrangement = max positive**. Removed the unfair `stranded` penalty (5 of 8 tutorial guests have NO friend/family — an impossible penalty) → replaced by satisfiable-only `has-company`. "Let It Burn" **inverts the sign** (`signedScore`) so the same number counts down from zero. Added **two easy levels** (Garden Party · 10 = seed 30, Small Reception · 12 = seed 36) between tutorial and mid, chosen by a difficulty search with verified reachable zero-drama arrangements. Canonical `LEVEL_DEFS` in `levels.ts` shared by UI + store builder. 92 headless + 78 browser tests green. See the calibration section below.

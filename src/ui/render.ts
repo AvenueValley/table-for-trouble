@@ -139,9 +139,8 @@ function buildDefs(): SVGDefsElement {
       <path d="M1.6 2.6 h8.8 v5.4 h-5.2 l-2.4 2.2 v-2.2 h-1.2 Z" fill="#D43D6B"/>
       <circle cx="4" cy="5.3" r=".85" fill="#fff"/><circle cx="6" cy="5.3" r=".85" fill="#fff"/><circle cx="8" cy="5.3" r=".85" fill="#fff"/>
     </symbol>
-    <symbol id="seal-tempest" viewBox="0 0 12 12">
-      <path d="M1.8 6.4 a2.1 2.1 0 0 1 2.1-2.1 a2.5 2.5 0 0 1 4.6 .6 A1.9 1.9 0 0 1 9.2 8.4 H4 Z" fill="#4AA8DD"/>
-      <path d="M3.6 10 h4.4 M5 11.4 h3" stroke="#2F7FB8" stroke-width="1" stroke-linecap="round"/>
+    <symbol id="seal-hothead" viewBox="0 0 12 12">
+      <path d="M4.3 1.7 Q4.9 4.9 1.7 4.3 M7.7 1.7 Q7.1 4.9 10.3 4.3 M10.3 7.7 Q7.1 7.1 7.7 10.3 M4.3 10.3 Q4.9 7.1 1.7 7.7" stroke="var(--rel-feud)" stroke-width="1.7" fill="none" stroke-linecap="round"/>
     </symbol>`;
   return defs;
 }
@@ -391,10 +390,10 @@ function placeName(name: string): string {
 function initials(name: string): string {
   return name.split(/\s+/).slice(0, 2).map((p) => p[0] ?? '').join('').toUpperCase();
 }
-function sealFor(trait: string): string {
+export function sealFor(trait: string): string {
   if (trait === 'peacemaker') return 'dove';
   if (trait === 'gossip') return 'grapevine';
-  return 'tempest';
+  return 'hothead';
 }
 function tableNumber(tableId: string): string {
   return tableId.replace(/^t/, '');

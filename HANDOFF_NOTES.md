@@ -66,7 +66,7 @@ on.
   exists for all seven types and nothing calls it. The old spec wanted "a TEXT
   list of their relationships" when a guest is selected, for accessibility
   (never colour/dash alone). Selecting a guest currently only highlights
-  ribbons and shows "Seating {name}. Choose an open seat."
+  ribbons and shows "Seating {name}. Choose a seat."
 - **Unused copy:** `STATUS.layingPlaces`, `consulting`, `gathering`,
   `everyoneSeated`, `noRibbons`, `noIncidents`, and `LABELS.roomHeading`,
   `receptionBrief`, `stars`. Harmless; delete when convenient.

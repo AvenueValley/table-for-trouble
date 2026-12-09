@@ -13,6 +13,19 @@ export const SUBTITLE = 'You seat them. They take it personally.';
 export const HOW_TO_PLAY =
   'Pick a guest, then a seat — or drag their place card. Follow the ribbons to see who has history.';
 
+export const HELP = {
+  label: 'How to play',
+  title: 'You’re on seating duty.',
+  intro: 'It’s a wedding seating puzzle. Keep the drama down—or switch to',
+  introEnd: 'and see how much you can stir up.',
+  steps: [
+    ['Seat the guests.', 'Pick a guest, then any seat. Or drag their place card.'],
+    ['Read the ribbons.', 'Friends, exes, old feuds. Not everyone wants to sit together.'],
+    ['Begin the reception.', 'See what happens—and how far the gossip travels.'],
+  ],
+  close: 'Take your seats',
+} as const;
+
 /** The technical line, shown only in the query drawer, not the player subtitle. */
 export const ENGINE_LINE =
   'The seating chart and its social history are one graph. Powered by Relate.';
@@ -134,6 +147,7 @@ export const MODES = {
 
 // --- Status / empty / error states ----------------------------------------
 export const STATUS = {
+  seating: (name: string) => `Seating ${name}. Choose a seat.`,
   loading: 'Unfolding the seating chart…',
   layingPlaces: 'Laying the place cards…',
   consulting: 'Consulting the guest list…',

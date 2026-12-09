@@ -14,6 +14,7 @@ async function open(opts) {
   page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
   page.on('pageerror', (e) => errors.push(String(e)));
   await page.goto(`http://localhost:${PORT}/`, { waitUntil: 'load' });
+  await page.click('#help-close');
   await page.waitForFunction(() => document.querySelectorAll('g.seat[data-seat-id]').length === 8, { timeout: 20000 });
   await page.evaluate(() => document.fonts.ready);
   return page;
