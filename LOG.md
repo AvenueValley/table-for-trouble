@@ -3,11 +3,52 @@
 Tracks completed work, decisions, concerns/open questions, and the TODO list.
 Evolving document; the design doc (`DESIGN.md`) is the spec, this is the ledger.
 
+> **HANDOFF (Dec 9):** the user is continuing the game work with another agent.
+> Read `AGENTS.md` first (it points here). Current HEAD `ba4281f`, working tree
+> clean. Everything green: `make build`, `make check`, `make lint`, `make test`
+> (92/92), `node spike/browser-smoke.mjs` (78/78). See "Where we are / what's
+> next" just below the Context section, and the TODO near the bottom. Recent
+> work: score calibration (satisfaction points, 0 floor, "Let It Burn" counts
+> down) + two easy levels, by the regular agent; before that, MiniMax M4's
+> "Toy Reception" visual identity + Bet 1/3/4. Submission polish (README,
+> topic tag, license, video) is still deferred and is now due.
+
+## Where we are / what's next (handoff snapshot)
+
+- **State:** a playable, browser-verified cozy wedding-seating puzzle. Relate
+  1.5.0 WASM in a module worker; static offline site; vanilla TS + SVG (no
+  framework/bundler); the graph is the only state; stable patched SVG DOM;
+  Pointer Events drag + tap-to-seat; a 4-wave reception cascade with replay,
+  why-chains, goals/stars, confetti, synthesized sound. "The Toy Reception"
+  visual identity (MiniMax M4). **5 levels**, satisfaction-point score with a
+  0 floor in calm and a sign-inverted countdown in "Let It Burn".
+- **Canonical level list:** `LEVEL_DEFS` in `src/levels.ts`, shared by the UI
+  picker (`src/main.ts`) and the `.rl` store builder (`scripts/build-store.ts`).
+- **Key files:** `src/ui/` (controller, render, queries, cascade, copy, goals,
+  portraits, sound, confetti), `src/rules.ts` (SCORING_RULES + unified statement
+  + signedScore), `src/db/` (adapter), `public/` (style.css, index.html, fonts/),
+  `spike/browser-smoke.mjs` (78 Playwright assertions), `tests/run.ts` (92
+  headless WASM assertions).
+- **Do next:** Bet 2 (Cypher hint "who should swap?"), Bet 5 (planner mode —
+  the 20-pt usefulness story), then the deferred submission polish. Cheap
+  high-value cleanups in the review's open concerns (below): stale trait
+  mechanic copy, 40 guests @420px hit targets, confetti over controls,
+  `patchTokenMood()` no-op, per-guest relationship text, query drawer not
+  showing the unified statement. **None blocking.**
+- **Hard rules:** no network after load / no CDN / no external images; no
+  bundler (the Relate WASM glue in `public/relate/` must stay static); never
+  `innerHTML` the board (patch-only, stable DOM nodes); self-hosted OFL fonts;
+  reduced motion + dark mode; "Seating score" (signed) SEPARATE from
+  "Reception drama" (nonnegative); "Let It Burn" is a metaphor — no fire
+  imagery. Keep tests green after every change (see the verify commands above).
+
 ## Commits
 
 | Hash | Subject | What |
 | --- | --- | --- |
-| `df34b53` | `feat(game): satisfaction-point score calibration + two easy levels` | User's game-design priorities. 92 headless + 78 browser. See calibration milestone. |
+| `ba4281f` | `docs(log): record calibration commit in ledger` | Ledger upkeep. |
+| `b72667d` | `feat(game): satisfaction-point score calibration + two easy levels` | User's game-design priorities. 92 headless + 78 browser. See calibration milestone. *(Same tree as a dangling `df34b53` from another session — the other agent re-committed identical content; use `b72667d` as the reachable hash.)* |
+| `63d26ab` | `docs(log): independent review of MiniMax M4's visual redesign` | My independent verification of the redesign; open concerns logged. |
 | `babeb4f` … `3742d45` | MiniMax M4 visual review (6 commits) | "The Toy Reception" identity + portraits/sound/confetti + Bet 1/3/4 + `VISUAL_REVIEW.md`, `HANDOFF_NOTES.md`. 82/82 headless, 74/74 browser. Independently reviewed (see below). |
 | `966bb2f` | `docs: FRONTEND_HANDOFF.md — brief for external visual review` | Handoff note for other agents reviewing visuals ("too serious / not game-like"). |
 | `c49fd42` | `feat(theme): full wedding visual identity — 'The Ribbon Chart'` | Full visual identity milestone (see below). 63 headless + 39 browser tests green. |
