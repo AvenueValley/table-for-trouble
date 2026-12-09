@@ -4,6 +4,7 @@
   "private": true,
   "type": "module",
   "description": "A wedding-seating puzzle played on Relate, an embedded graph database. The graph is the game state.",
+  "license": "MIT",
   "scripts": {
     "build": "make build",
     "dev": "make dev",

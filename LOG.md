@@ -44,7 +44,7 @@ Evolving document; the design doc (`DESIGN.md`) is the spec, this is the ledger.
   seat picker was never built) and a textual per-guest relationship list.
   Other concerns include confetti over controls, `patchTokenMood()` being a
   no-op, and the drawer not showing the unified score statement.
-- **Submission:** no `README.md` or project license yet. The verified checklist
+- **Submission:** no `README.md` yet (MIT `LICENSE` added, credited to Team Table for Trouble). The verified checklist
   calls for the prescribed README, public repo with `relate` topic, disclosure
   of Relate capabilities / third-party tools / significant AI use, and an
   accessible ≤2-minute demo video. Five committed `.rl` stores exist, but their
@@ -404,7 +404,7 @@ Build order (each step keeps tests green; no 2nd source of truth):
 - [ ] `README.md` in the **prescribed template** (§10): use case, how it uses
       Relate (mode/why/graph model), setup and run, where the data lives.
 - [ ] `relate` topic tag on the public repo (+ `relate-neo4j-hackathon`), repo public.
-- [ ] Add an open-source license (Apache-2.0/MIT).
+- [x] Add an open-source license — MIT (`LICENSE`, Copyright © 2026 Team Table for Trouble; `license` field in `package.json`).
 - [ ] Statement of Relate capabilities / third-party tools / AI use (LOG.md + README).
 - [ ] ≤2-min demo video, accessible without login. Playwright screenshots now
       available: `spike/ui-screenshot.png` (seating) and
