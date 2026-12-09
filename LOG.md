@@ -7,6 +7,7 @@ Evolving document; the design doc (`DESIGN.md`) is the spec, this is the ledger.
 
 | Hash | Subject | What |
 | --- | --- | --- |
+| `df34b53` | `feat(game): satisfaction-point score calibration + two easy levels` | User's game-design priorities. 92 headless + 78 browser. See calibration milestone. |
 | `babeb4f` … `3742d45` | MiniMax M4 visual review (6 commits) | "The Toy Reception" identity + portraits/sound/confetti + Bet 1/3/4 + `VISUAL_REVIEW.md`, `HANDOFF_NOTES.md`. 82/82 headless, 74/74 browser. Independently reviewed (see below). |
 | `966bb2f` | `docs: FRONTEND_HANDOFF.md — brief for external visual review` | Handoff note for other agents reviewing visuals ("too serious / not game-like"). |
 | `c49fd42` | `feat(theme): full wedding visual identity — 'The Ribbon Chart'` | Full visual identity milestone (see below). 63 headless + 39 browser tests green. |
