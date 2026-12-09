@@ -1,4 +1,6 @@
-// The reception cascade: the game's payoff. All three waves are authored as
+import { INCIDENT_COPY } from './copy.js';
+
+// The reception cascade: the game's payoff. All four waves are authored as
 // ONE atomic Cypher statement each (DESIGN.md §3: no tx API; each statement's
 // writes are atomic). Every wave MATCHes existing nodes first (a property map
 // in CREATE would make a duplicate — spike/probe.mjs) and stores EVIDENCE in
@@ -10,8 +12,8 @@
 // for the tutorial; traits change severity as documented on each wave).
 
 /** Wave 0 — direct sparks from negative adjacency rules, with traits. One statement.
- *  The Dove: a peacemaker seated next to either party (but not a party) takes 1 off.
- *  The Tempest: a hothead who is a party adds 1. */
+ *  A peacemaker seated next to the first party (but not a party) takes 1 off.
+ *  A hothead who is a party adds 1. */
 export const WAVE0 = `
 MATCH (a:Guest)-[:SITS_IN]->(sa:Seat)-[:AT]->(t:Table)
 MATCH (b:Guest)-[:SITS_IN]->(sb:Seat)-[:AT]->(t)
@@ -161,35 +163,27 @@ export function incidentCaption(inc: Incident, nameOf: Map<string, string>): str
   const an = nameOf.get(inc.a) ?? inc.a;
   const bn = nameOf.get(inc.b) ?? inc.b;
   const table = tableLabel(inc.tbl);
-  // Trait evidence is stored on the incident, so these clauses never guess.
-  const trait = inc.heated ? ' A Tempest was involved, and it showed.'
-    : inc.dampened ? ' A Dove nearby kept the temperature down.' : '';
-  if (inc.wave === 0) {
-    switch (inc.kind) {
-      case 'FEUDS_WITH':
-        return `At ${table}, ${an} and ${bn} turned one careful hello into a very long silence.${trait}`;
-      case 'EX_OF':
-        return `${an} and ${bn} shared a table, a bread basket, and absolutely no eye contact.${trait}`;
-      case 'OWES':
-        return `At ${table}, ${an} found ${bn} precisely the person they had hoped to avoid.${trait}`;
-      default:
-        return `At ${table}, ${an} and ${bn} have been seated side by side. A remarkably formal hello follows.${trait}`;
-    }
+  let caption: string;
+  switch (inc.wave) {
+    case 0:
+      switch (inc.kind) {
+        case 'FEUDS_WITH': caption = INCIDENT_COPY.feud(an, bn); break;
+        case 'EX_OF': caption = INCIDENT_COPY.exes(an, bn); break;
+        case 'OWES': caption = INCIDENT_COPY.owes(an, bn); break;
+        default: caption = INCIDENT_COPY.adjacent(an, bn, table); break;
+      }
+      break;
+    case 1:
+      // b is the first guest in the original pair, not necessarily the ally.
+      caption = INCIDENT_COPY.takingSides(an, table);
+      break;
+    case 2: return INCIDENT_COPY.spillover(an);
+    case 3: return INCIDENT_COPY.grapevine(an);
+    default: return inc.text;
   }
-  if (inc.wave === 1) {
-    // Only name an ally if the stored evidence (b) identifies one; otherwise
-    // "takes notice" (Sol's honesty rule — don't guess from participant lists).
-    return inc.b
-      ? `Word of the trouble at ${table} reached ${an}, who took ${bn}'s side.`
-      : `Word of the trouble at ${table} reached ${an}, who took notice.`;
-  }
-  if (inc.wave === 2) {
-    return `By dessert, the seating at ${table} was still the subject of conversation.${trait}`;
-  }
-  if (inc.wave === 3) {
-    return `The grapevine did its work: by the coffee, ${an} at ${table} had heard all about it.${trait}`;
-  }
-  return inc.text;
+  if (inc.heated) caption += ` ${INCIDENT_COPY.heated}`;
+  if (inc.dampened) caption += ` ${INCIDENT_COPY.dampened}`;
+  return caption;
 }
 
 /** Humanize a stored table id (t1 -> "Table 1") for player-facing captions. */

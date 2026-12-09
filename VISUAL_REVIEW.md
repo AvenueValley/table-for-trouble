@@ -64,8 +64,10 @@ backstory but never says what the player does or what the game is.
 | G | "Forty guests. One chart. Zero chill." | Punchy; wrong for 8 guests, "chill" dates it. | — | ★★ |
 | H | **Nothing** (drop the subtitle) | The logo and the HUD already say "game"; the space is useful. But the subtitle is the one place for the pitch, and the how-to-play hint is two panels away. | A subtitle earns its place only if it states the loop. | ★★ |
 
-**Pick: D, "You seat them. The room reacts."** A is retired (kept in the
-README's voice notes, not on screen).
+**Original pick: D, "You seat them. The room reacts."** A was retired.
+
+**Current subtitle: "You seat them. They take it personally."** The revision
+keeps the player's action up front and makes the guests' reaction the joke.
 
 ### 0.3 Sound and confetti
 

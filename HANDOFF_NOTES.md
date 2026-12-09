@@ -55,12 +55,9 @@ on.
   portraits 16 px across, below the 24 px target in `FRONTEND_HANDOFF.md`. At
   1280 px they are 32 px and 30.5 px. The old spec's fallback was "a text seat
   picker"; it was never built. This is the main accessibility gap I know of.
-- **Three trait mechanic strings in `copy.ts` are stale.** The legend now shows
-  them, and they predate the wave changes: The Dove says "seated between two
-  guests in a feud" (the code takes 1 off when next to *either* party, and it
-  applies to exes and debts too), The Grapevine says "an extra nearby table"
-  (it is a table two hops away), The Tempest says "an incident they help
-  trigger" (also when they join one). Fix the wording or narrow the code.
+- **Trait legend wording updated in the incident copy pass.** Peacemaker,
+  Correspondent, and Hothead now describe the effects without promising a
+  seat between the parties, a one-hop relay, or an opening-only Hothead bonus.
 - **`patchTokenMood()` is a no-op in practice.** It toggles `.bad`/`.good` on
   tokens, but the CSS for those classes was removed when the seal was replaced
   by the portrait. Either restore a mood cue (a ring on the portrait frame

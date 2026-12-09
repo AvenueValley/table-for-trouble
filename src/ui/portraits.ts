@@ -8,7 +8,7 @@
 // glasses, earrings, a flower or hat, and a collar in their party's colour.
 //
 // The mood comes from the guest's trait, so the face tells you something the
-// rules care about: The Tempest frowns, The Dove smiles, The Grapevine smirks.
+// rules care about: Hotheads frown, Peacemakers smile, Correspondents smirk.
 //
 // portraitMarkup() is a PURE function (string in, SVG markup out), so it is
 // deterministic and testable headlessly. Colours that must follow the theme

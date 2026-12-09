@@ -9,7 +9,7 @@
 // sanctioned comedy-mode name — a metaphor, never shown.
 
 export const TITLE = 'Table for Trouble';
-export const SUBTITLE = 'You seat them. The room reacts.';
+export const SUBTITLE = 'You seat them. They take it personally.';
 export const HOW_TO_PLAY =
   'Pick a guest, then a seat — or drag their place card. Follow the ribbons to see who has history.';
 
@@ -48,9 +48,9 @@ export interface TraitLabel {
 }
 
 export const TRAITS: Record<string, TraitLabel> = {
-  peacemaker: { name: 'The Dove', mechanic: 'Softens drama when seated between two guests in a feud.' },
-  gossip: { name: 'The Grapevine', mechanic: 'Carries one incident to an extra nearby table.' },
-  hothead: { name: 'The Tempest', mechanic: 'Adds drama to an incident they help trigger.' },
+  peacemaker: { name: 'Peacemaker', mechanic: 'Can soften an opening incident from a neighbouring chair.' },
+  gossip: { name: 'Correspondent', mechanic: 'Can carry news of an incident two tables over.' },
+  hothead: { name: 'Hothead', mechanic: 'Adds drama when involved in an opening incident or when taking a side.' },
 };
 
 export const TRAIT_ORDER = ['peacemaker', 'gossip', 'hothead'] as const;
@@ -62,10 +62,22 @@ export function traitName(trait: string): string {
 // --- Reception waves -------------------------------------------------------
 export const WAVE_LABELS: Record<number, string> = {
   0: 'The First Icy Toast',
-  1: 'The Tables Take Sides',
+  1: 'An Interested Party',
   2: 'By Dessert, Everyone Knows',
   3: 'The Grapevine Works Overtime',
 };
+
+export const INCIDENT_COPY = {
+  feud: (a: string, b: string) => `${a} and ${b} agreed on one thing: the chair between them was missing.`,
+  exes: (a: string, b: string) => `${a} and ${b} shared a table, a bread basket, and absolutely no eye contact.`,
+  owes: (a: string, b: string) => `The favor between ${a} and ${b} has been promoted from “someday” to “between courses.”`,
+  adjacent: (a: string, b: string, table: string) => `At ${table}, ${a} and ${b} have been seated side by side. A remarkably formal hello follows.`,
+  takingSides: (guest: string, table: string) => `At ${table}, ${guest} took a side and turned the argument into a group project.`,
+  spillover: (guest: string) => `The argument next door picked up ${guest}.`,
+  grapevine: (guest: string) => `Two tables over, ${guest} knew everything third-hand, and in great detail.`,
+  heated: 'Add a hothead and watch it fizz.',
+  dampened: 'A peacemaker in the next chair kept it from becoming an occasion.',
+} as const;
 
 // --- Panel / heading labels ------------------------------------------------
 export const LABELS = {

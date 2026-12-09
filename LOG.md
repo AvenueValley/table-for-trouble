@@ -27,12 +27,12 @@ Evolving document; the design doc (`DESIGN.md`) is the spec, this is the ledger.
 - **Key files:** `src/ui/` (controller, render, queries, cascade, copy, goals,
   portraits, sound, confetti), `src/rules.ts` (SCORING_RULES + unified statement
   + signedScore), `src/db/` (adapter), `public/` (style.css, index.html, fonts/),
-  `spike/browser-smoke.mjs` (78 Playwright assertions), `tests/run.ts` (92
+  `spike/browser-smoke.mjs` (78 Playwright assertions), `tests/run.ts` (95
   headless WASM assertions).
 - **Do next:** Bet 2 (Cypher hint "who should swap?"), Bet 5 (planner mode —
   the 20-pt usefulness story), then the deferred submission polish. Cheap
-  high-value cleanups in the review's open concerns (below): stale trait
-  mechanic copy, 40 guests @420px hit targets, confetti over controls,
+  high-value cleanups in the review's open concerns (below):
+  40 guests @420px hit targets, confetti over controls,
   `patchTokenMood()` no-op, per-guest relationship text, query drawer not
   showing the unified statement. **None blocking.**
 - **Hard rules:** no network after load / no CDN / no external images; no
@@ -66,6 +66,8 @@ Evolving document; the design doc (`DESIGN.md`) is the spec, this is the ledger.
 
 ## Context
 
+- **Incident copy revised:** the picks from `CANDIDATES.md` and follow-up discussion are in `src/ui/copy.ts`. The same-table wave is now “An Interested Party”; guest traits are Peacemaker, Hothead, and Correspondent. Taking-sides captions no longer guess an ally; the replay shows both trait effects when both apply and shows the Hothead aside when a hothead takes a side. No change to the graph rules or trait enums. Build, type check, lint, 95 headless and 78 browser assertions passed.
+- **Masthead subtitle revised:** “You seat them. They take it personally.” Keeps the player's action up front and makes the guests' reaction the joke. Updated the browser assertion and `VISUAL_REVIEW.md` §0.2.
 - **Score calibration + easy levels DONE (Dec 9):** user's top game-design priorities. Rewrote `SCORING_RULES` as **satisfaction points** (all positive; a rule fires only when a satisfiable constraint is satisfied), so **calm Seating score has a 0 floor and a perfect arrangement = max positive**. Removed the unfair `stranded` penalty (5 of 8 tutorial guests have NO friend/family — an impossible penalty) → replaced by satisfiable-only `has-company`. "Let It Burn" **inverts the sign** (`signedScore`) so the same number counts down from zero. Added **two easy levels** (Garden Party · 10 = seed 30, Small Reception · 12 = seed 36) between tutorial and mid, chosen by a difficulty search with verified reachable zero-drama arrangements. Canonical `LEVEL_DEFS` in `levels.ts` shared by UI + store builder. 92 headless + 78 browser tests green. See the calibration section below.
 - **Visual review DONE (MiniMax M4, Dec 8):** the user invited an external agent (MiniMax M4) with high-level direction to revise the visuals. Result: **"The Toy Reception"** — chunky Sims/Worms/Angry-Birds-inspired game-like identity (sunburst + bunting masthead, fat outlined logo, HUD with score gem/drama meter/stars/Let-It-Burn toggle, toy tablecloths, generated character portraits, satin ribbons with ink under-strokes, +/− note cards, synthesized sound off-by-default, confetti on win). Design record: `VISUAL_REVIEW.md` (supersedes `VISUAL_IDENTITY.md` art direction; voice rules stand); lessons: `HANDOFF_NOTES.md`. **MiniMax ALSO implemented Bet 1/3/4**: unified `CALL {…} UNION ALL` live score derived from `SCORING_RULES`, traits wired into waves (incl. new WAVE3 Grapevine), proximity-based `NEAR`, goals/stars (`goals.ts`). See the review section below. `VISUAL_IDENTITY.md` art direction + `FRONTEND_HANDOFF.md` are now historical.
 - **Front-end/visual review brief:** `FRONTEND_HANDOFF.md` (written Dec 8) — the brief MiniMax answered. Now historical (39 assertions → 74; exact values superseded).
@@ -244,7 +246,7 @@ Reviewed MiniMax M4's 6 commits (`3742d45` `f48a6ab` `7e6ebe1` `122c7f4` `690bce
 **Assessment: the redesign succeeds.** The core complaint ("serious / like a real wedding planner") is resolved — it now reads unmistakably as a cozy game, and the wedding theme is retained (bunting, tablecloths, place cards, ribbons, Place Card Post). MiniMax went beyond the brief by implementing Bet 1/3/4 with real engine tests; those are sound. The design record (`VISUAL_REVIEW.md`) is unusually rigorous: real reference screenshots analyzed, ≥5 critiqued/rated variants per element, concrete numbers.
 
 **Open concerns (from `HANDOFF_NOTES.md`, spot-confirmed — none blocking):**
-1. **Stale trait mechanic copy** — `copy.ts` still says Dove "seated between two guests in a feud" (code: −1 when next to *either* party, also exes/debts), Grapevine "extra nearby table" (code: two hops, WAVE3), Tempest "incident they help trigger" (also when joining). Fix wording or narrow code. (Confirmed at `copy.ts:51-53`.)
+1. **Trait mechanic copy — resolved in the incident copy pass.** The legend now describes the neighbouring-chair effect, two-table reach, and Hothead joining bonus.
 2. **40 guests at 420px** is below the 24px hit target (17px seats / 16px portraits). The text seat picker fallback was never built. Main accessibility gap.
 3. **Confetti overlaps the reception controls** in `shot-results.png` (pointer-inert, so cosmetic only).
 4. **`patchTokenMood()` is a no-op** (its CSS classes were removed); per-guest relationship text (`RELATIONSHIPS[kind].describe()`) is never shown — the accessibility "text list" from the spec is still missing.
@@ -267,7 +269,7 @@ Reviewed MiniMax M4's 6 commits (`3742d45` `f48a6ab` `7e6ebe1` `122c7f4` `690bce
 
 **Tests:** 92 headless (up from 82) — 18 new calibration/level assertions: all rules positive, no `stranded`, `has-company` satisfiable-only, calm total ≥0, burn sign-inverts total + every line, no company penalty for friendless guests, both easy levels gentle + in the canonical list. 78 browser (up from 74) — new: 5 levels, two easy levels between tutorial and mid, calm zero floor, Let It Burn counts down from zero; updated the non-adjacency-notes assertion for the new positive copy. All green: tsc/check, oxlint, 92/92, 78/78, zero console errors.
 
-**Still open (from the review's concerns, unchanged):** stale trait mechanic copy, 40 guests @420px hit targets, confetti over controls, `patchTokenMood` no-op, per-guest relationship text, query drawer not showing the unified statement, docs stale. **Next:** Bet 2 (Cypher hint), Bet 5 (planner mode), then submission polish (deferred to tomorrow, now Dec 9 — worth starting).
+**Still open (from the review's concerns):** 40 guests @420px hit targets, confetti over controls, `patchTokenMood` no-op, per-guest relationship text, query drawer not showing the unified statement, docs stale. **Next:** Bet 2 (Cypher hint), Bet 5 (planner mode), then submission polish (deferred to tomorrow, now Dec 9 — worth starting).
 
 ---
 
@@ -370,7 +372,7 @@ Build order (each step keeps tests green; no 2nd source of truth):
 - [ ] **Bet 2: hint as a Cypher query** ("who should swap?"), sharing the score's brain, inspectable in the drawer.
 - [ ] **Bet 5: planner mode** — CSV import, auto-seat (reuse hint query), export chart + `.rl` store. The 20-pt usefulness story.
 - [ ] Daily seeded wedding + progress map (localStorage — `tft-progress` already exists, so a map is cheap) + gossip column.
-- [ ] **Fix the review's open concerns** (HANDOFF_NOTES §3): stale trait mechanic copy, 40-guest@420px hit targets (text seat picker), confetti over controls, `patchTokenMood()` no-op, per-guest relationship text list, query drawer showing the unified statement. None blocking.
+- [ ] **Fix the review's open concerns** (HANDOFF_NOTES §3): 40-guest@420px hit targets (text seat picker), confetti over controls, `patchTokenMood()` no-op, per-guest relationship text list, query drawer showing the unified statement. None blocking.
 - [x] **FULL visual identity + voice — DONE (39/39 browser)**. Implemented `VISUAL_IDENTITY.md`: palette, self-hosted serif (TFT Serif, OFL), linen/place-card/ribbon SVG art, trait seals, redundant ribbon encoding, newspaper results, `data-goal` mode CSS (toggle UI is Bet 4), centralized microcopy (`copy.ts`), 3 reduced-motion-gated micro-interactions, dark mode, stable DOM nodes. See the "Visual identity milestone" section above + § "Deferred" for honesty-gated bits (results headlines, trait mechanics, stars) that belong to Bet 4.
 - [x] `make dev` — user tried it, "good at a glance" (Dec 8). Default port **8000** (commit `5c3d09b`). Smoke test uses `PORT=8099` via env, never collides.
 - [x] Consulted Sol + Kimi on visual identity + player-facing language (Dec 8). Full spec captured in `VISUAL_IDENTITY.md`, decisions D16–D18 in LOG. User answered Q1 (Cypher hint: yes), Q2 (minimise default + comedy mode: yes), Q3 (traits visible: yes — badge design in spec), Q4 (full visual identity: yes). Video-vs-demo left open, biased demo-first.

@@ -69,7 +69,7 @@ try {
   // ---- Visual identity (VISUAL_IDENTITY.md) ----
   const mastheadTitle = await page.locator('#game-title').textContent();
   log(mastheadTitle === 'Table for Trouble', 'masthead title', mastheadTitle ?? '');
-  log((await page.locator('#game-subtitle').textContent()) === 'You seat them. The room reacts.', 'game subtitle');
+  log((await page.locator('#game-subtitle').textContent()) === 'You seat them. They take it personally.', 'game subtitle');
   // ---- Portraits: every token, chip and beat card shows the same face ----
   log(await page.locator('.guest-token .token-portrait .pt').count() === 8, 'every seated token carries a portrait',
     String(await page.locator('.guest-token .token-portrait .pt').count()));
@@ -102,7 +102,8 @@ try {
   log(distinct === 8, 'all 8 portraits are different', String(distinct));
   log(await page.locator('.crest-mark').count() === 1, 'monogram crest in masthead');
   log(await page.locator('#ribbon-legend-rows .legend-row').count() === 7, 'ribbon key shows all 7 relationships', String(await page.locator('#ribbon-legend-rows .legend-row').count()));
-  log(await page.locator('#trait-legend-rows .trait-legend-row').count() === 3, 'guest personality legend shows all 3 traits');
+  const traitNames = await page.locator('#trait-legend-rows .tn').allTextContents();
+  log(traitNames.join(', ') === 'Peacemaker, Correspondent, Hothead', 'guest personality legend shows the three revised trait names');
   log(await page.locator('.trait-badge').count() === 3, 'trait seals render on place cards', String(await page.locator('.trait-badge').count()));
   log(await page.evaluate(() => document.fonts.check('16px "TFT Serif"')), 'self-hosted TFT Serif font loads (no network)');
   const fonts = await page.evaluate(() => ['TFT Display', 'TFT Round', 'TFT Hand'].map((f) => document.fonts.check(`16px "${f}"`)));
