@@ -7,6 +7,7 @@ Evolving document; the design doc (`DESIGN.md`) is the spec, this is the ledger.
 
 | Hash | Subject | What |
 | --- | --- | --- |
+| `babeb4f` … `3742d45` | MiniMax M4 visual review (6 commits) | "The Toy Reception" identity + portraits/sound/confetti + Bet 1/3/4 + `VISUAL_REVIEW.md`, `HANDOFF_NOTES.md`. 82/82 headless, 74/74 browser. Independently reviewed (see below). |
 | `966bb2f` | `docs: FRONTEND_HANDOFF.md — brief for external visual review` | Handoff note for other agents reviewing visuals ("too serious / not game-like"). |
 | `c49fd42` | `feat(theme): full wedding visual identity — 'The Ribbon Chart'` | Full visual identity milestone (see below). 63 headless + 39 browser tests green. |
 | `ecc957f` | `docs: visual identity + voice spec from Sol/Kimi consult; decisions D16-D18` | VISUAL_IDENTITY.md, resolved Q1-Q4, "Let It Burn" kept (user overrule). |
@@ -23,7 +24,8 @@ Evolving document; the design doc (`DESIGN.md`) is the spec, this is the ledger.
 
 ## Context
 
-- **Front-end/visual review:** `FRONTEND_HANDOFF.md` (written Dec 8). A self-contained brief for OTHER agents reviewing the visuals — the user feels the current identity is themed but "serious / like a real wedding planner", not game-like, and floated **thicker lines**. The note covers front end + visual design decisions only, with the diagnosis, architecture "don't break" list, exact current values, hard constraints, the 39 test selectors that must stay valid, prior decisions, and what we want back. **Pending: the user is taking the visuals to other agents for a second opinion, then will come back.** Bet 1 (unified score) is queued after.
+- **Visual review DONE (MiniMax M4, Dec 8):** the user invited an external agent (MiniMax M4) with high-level direction to revise the visuals. Result: **"The Toy Reception"** — chunky Sims/Worms/Angry-Birds-inspired game-like identity (sunburst + bunting masthead, fat outlined logo, HUD with score gem/drama meter/stars/Let-It-Burn toggle, toy tablecloths, generated character portraits, satin ribbons with ink under-strokes, +/− note cards, synthesized sound off-by-default, confetti on win). Design record: `VISUAL_REVIEW.md` (supersedes `VISUAL_IDENTITY.md` art direction; voice rules stand); lessons: `HANDOFF_NOTES.md`. **MiniMax ALSO implemented Bet 1/3/4**: unified `CALL {…} UNION ALL` live score derived from `SCORING_RULES`, traits wired into waves (incl. new WAVE3 Grapevine), proximity-based `NEAR`, goals/stars (`goals.ts`). See the review section below. `VISUAL_IDENTITY.md` art direction + `FRONTEND_HANDOFF.md` are now historical.
+- **Front-end/visual review brief:** `FRONTEND_HANDOFF.md` (written Dec 8) — the brief MiniMax answered. Now historical (39 assertions → 74; exact values superseded).
 - **Project:** "Table for Trouble" — a wedding-seating puzzle for the [Relate by Neo4j hackathon](https://relate.devpost.com/). Guests have exes/feuds/debts/crushes; a social graph overlays a spatial one (seats/tables); press *Start the reception* and watch a drama cascade. Planner mode (import a real guest list) is the usefulness story.
 - **Game plan:** `GAMEPLAN.md` (written Dec 8). Tracks the ambitious design for the game itself — five big bets, level progression, fun/theming, Relate showcase, build order. **Submission polish (README/checklist/video) is deliberately deferred to tomorrow** at the user's request, to avoid re-writing the README as the game evolves.
 - **Origin:** idea + starting design doc came from `attic/transcripts/neo4j-contest-ideas.md` (brainstorm with Claude Fable). The wedding game was the user's pick; the fallback "Talk Me Through It" (model-only co-op) is documented there but **out of scope** unless we switch.
@@ -184,6 +186,28 @@ Implemented `VISUAL_IDENTITY.md` (Sol + Kimi spec). Full wedding identity, no ne
 **Bugs fixed during this milestone:** (1) `.token-art { pointer-events:none }` made the whole guest token click-through to the seat circle — removed it (only specific decor is inert) and added an explicit transparent `.token-hit` rect on the outer group; (2) browser smoke test's status/score assertions updated for the new copy; (3) duplicate `const title` in the smoke test; (4) caption said "At t1" instead of "At Table 1".
 
 **Deferred (honesty gates, both consultants):** results WIN/LOSE headlines need a goal/par (Bet 4); trait MECHANIC descriptions stay hidden until traits are wired into waves (Bet 4); the "Let It Burn" toggle UI is Bet 4 (the CSS `data-goal` shift is ready); stars/goals need tested thresholds. No invented thresholds or unimplemented mechanic promises shown. The technical "Powered by Relate" line moved into the query drawer intro (Kimi).
+*(All four deferred items were subsequently delivered by MiniMax M4 — see the review section below.)*
+
+---
+
+### Visual review — independent verification (regular agent, Dec 8)
+
+Reviewed MiniMax M4's 6 commits (`3742d45` `f48a6ab` `7e6ebe1` `122c7f4` `690bce1` `babeb4f`) myself, not just the handoff note.
+
+**Verified independently (all green):** forced clean `tsc` recompile (no drift between sources and committed `public/app/`), `make check`, `make lint` (23 files), `make test` **82/82**, `node spike/browser-smoke.mjs` **74/74** with zero console/page errors. Reviewed all 7 screenshots: `ui-screenshot.png` (16-guest), `cascade-screenshot.png`/`shot-beat.png` (spotlight), `shot-results.png` (confetti + verdict + stars), `shot-showpiece.png` (40 guests), `shot-dark.png`, `shot-narrow.png` (420px). The 40-guest ribbon-soup risk is mitigated by ink under-strokes + dash patterns + a "Selected only" toggle; dark mode is fully re-tokenized; the narrow layout stacks cleanly.
+
+**Code quality spot-checks:** (1) `unifiedScoreStatement()` derives the `UNION ALL` from `SCORING_RULES` — single source of truth, no duplicated patterns. (2) `goals.ts` documents its untested assumptions. (3) `src/ui/sound.ts` is Web Audio synthesis, off by default (`stored === 'on'`), no files/network. (4) `confetti.ts` pointer-inert, reduced-motion still scatter, seeded pieces. (5) `portraits.ts` seeded by name via fnv1a+mulberry32 — deterministic; its `innerHTML` is on a portrait `<svg>` child, NOT the board (safe). (6) New engine-level tests cover every gameplay change (Tempest/Dove evidence, WAVE3, proximity NEAR, goals/stars, unified score). (7) No external URLs/fetch in new UI code.
+
+**Assessment: the redesign succeeds.** The core complaint ("serious / like a real wedding planner") is resolved — it now reads unmistakably as a cozy game, and the wedding theme is retained (bunting, tablecloths, place cards, ribbons, Place Card Post). MiniMax went beyond the brief by implementing Bet 1/3/4 with real engine tests; those are sound. The design record (`VISUAL_REVIEW.md`) is unusually rigorous: real reference screenshots analyzed, ≥5 critiqued/rated variants per element, concrete numbers.
+
+**Open concerns (from `HANDOFF_NOTES.md`, spot-confirmed — none blocking):**
+1. **Stale trait mechanic copy** — `copy.ts` still says Dove "seated between two guests in a feud" (code: −1 when next to *either* party, also exes/debts), Grapevine "extra nearby table" (code: two hops, WAVE3), Tempest "incident they help trigger" (also when joining). Fix wording or narrow code. (Confirmed at `copy.ts:51-53`.)
+2. **40 guests at 420px** is below the 24px hit target (17px seats / 16px portraits). The text seat picker fallback was never built. Main accessibility gap.
+3. **Confetti overlaps the reception controls** in `shot-results.png` (pointer-inert, so cosmetic only).
+4. **`patchTokenMood()` is a no-op** (its CSS classes were removed); per-guest relationship text (`RELATIONSHIPS[kind].describe()`) is never shown — the accessibility "text list" from the spec is still missing.
+5. **`make stores` is not byte-deterministic** — I confirmed: two rebuilds produced different checksums. Committed `.rl` files are valid; don't treat store diffs as regressions.
+6. Sound has never been heard by a human; confetti frame timing is wall-clock (fine for play, capture a still for the video). Three new OFL fonts are committed with licences; the old `tft-serif-*` files are still shipped + smoke-tested but only used as fallback.
+7. **Docs now stale:** `LOG.md` Commits table/TODO (partially updated above), `DESIGN.md` §4/§6/§7, `FRONTEND_HANDOFF.md` (historical), `VISUAL_IDENTITY.md` art direction (superseded), `GAMEPLAN.md` (pointer added by MiniMax). Query drawer still lists individual rule statements, not the unified `UNION ALL` statement actually run — a nice showcase to add.
 
 ---
 
@@ -279,12 +303,13 @@ the README, the ≤2-min video, the topic tag, and the actual playable game.
 ### Then — the game (see `GAMEPLAN.md` for the full ambitious plan)
 Build order (each step keeps tests green; no 2nd source of truth):
 - [x] Seating UI (15/15 browser) + reception cascade (31/31 browser) — DONE.
-- [ ] **Bet 1: unified score** — live score uses ALL 9 `SCORING_RULES` (not just adjacency); prefer one Cypher 25 `CALL {…} UNION ALL` subquery statement.
-- [ ] **Bet 3: spatial NEAR fix** — derive `NEAR` from real x/y proximity, not a clique; re-verify wave 2.
-- [ ] **Bet 4: traits in waves + tension preview + goals/par/stars/win state** — make the cascade a winnable puzzle; peacemaker/gossip/hothead matter; Fable's legibility risk addressed by predictability.
+- [x] **Bet 1: unified score — DONE (MiniMax)**. `unifiedScoreStatement()` derives one `CALL {…} UNION ALL` statement from `SCORING_RULES`; live Seating score = whole rule set. New `partners-adjacent` (+1). 13–27ms on all levels. Engine-tested.
+- [x] **Bet 3: spatial NEAR — DONE (MiniMax)**. `roundTableLayout()` derives NEAR from real proximity (≤1.2×spacing), not a clique; 4 tables → ring, 8 → 12 edges. Engine-tested.
+- [x] **Bet 4: traits in waves + goals/par/stars/win state — DONE (MiniMax)**. Dove/Tempest/Grapevine wired into waves (new WAVE3), evidence stored (`dampened`/`heated`), `goals.ts` with calm/burn goals + 0–3 stars in localStorage, win/lose verdict headline, mode toggle, confetti on win. Engine-tested. Targets are **starting values, not playtested** (HANDOFF_NOTES §1). Tension preview not built.
 - [ ] **Bet 2: hint as a Cypher query** ("who should swap?"), sharing the score's brain, inspectable in the drawer.
 - [ ] **Bet 5: planner mode** — CSV import, auto-seat (reuse hint query), export chart + `.rl` store. The 20-pt usefulness story.
-- [ ] Daily seeded wedding + progress map (localStorage) + gossip column.
+- [ ] Daily seeded wedding + progress map (localStorage — `tft-progress` already exists, so a map is cheap) + gossip column.
+- [ ] **Fix the review's open concerns** (HANDOFF_NOTES §3): stale trait mechanic copy, 40-guest@420px hit targets (text seat picker), confetti over controls, `patchTokenMood()` no-op, per-guest relationship text list, query drawer showing the unified statement. None blocking.
 - [x] **FULL visual identity + voice — DONE (39/39 browser)**. Implemented `VISUAL_IDENTITY.md`: palette, self-hosted serif (TFT Serif, OFL), linen/place-card/ribbon SVG art, trait seals, redundant ribbon encoding, newspaper results, `data-goal` mode CSS (toggle UI is Bet 4), centralized microcopy (`copy.ts`), 3 reduced-motion-gated micro-interactions, dark mode, stable DOM nodes. See the "Visual identity milestone" section above + § "Deferred" for honesty-gated bits (results headlines, trait mechanics, stars) that belong to Bet 4.
 - [x] `make dev` — user tried it, "good at a glance" (Dec 8). Default port **8000** (commit `5c3d09b`). Smoke test uses `PORT=8099` via env, never collides.
 - [x] Consulted Sol + Kimi on visual identity + player-facing language (Dec 8). Full spec captured in `VISUAL_IDENTITY.md`, decisions D16–D18 in LOG. User answered Q1 (Cypher hint: yes), Q2 (minimise default + comedy mode: yes), Q3 (traits visible: yes — badge design in spec), Q4 (full visual identity: yes). Video-vs-demo left open, biased demo-first.
