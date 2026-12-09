@@ -62,7 +62,8 @@ Evolving document; the design doc (`DESIGN.md`) is the spec, this is the ledger.
 
 | Hash | Subject | What |
 | --- | --- | --- |
-| `513b554` | `feat(ui): sharpen the wedding reception copy` | Subtitle, incident copy and trait labels; `CANDIDATES.md` records the brainstorm. |
+| `c846594` | `docs: add MIT license (Team Table for Trouble)` | `LICENSE` + `license` field in `package.json`. |
+| `513b554` | `feat(ui): sharpen the wedding reception copy` | Subtitle, incident copy and trait labels; `CANDIDATES.md` records the brainstorm. *(Recent UI work after this commit is included in the `6e8e7b6` handoff; see the snapshot above.)* |
 | `6e8e7b6` | `docs: AGENTS.md + LOG.md handoff for the next agent` | Previous handoff. |
 | `ba4281f` | `docs(log): record calibration commit in ledger` | Ledger upkeep. |
 | `b72667d` | `feat(game): satisfaction-point score calibration + two easy levels` | User's game-design priorities. 92 headless + 78 browser. See calibration milestone. *(Same tree as a dangling `df34b53` from another session — the other agent re-committed identical content; use `b72667d` as the reachable hash.)* |
