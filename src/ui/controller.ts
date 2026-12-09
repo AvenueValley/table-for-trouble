@@ -12,8 +12,8 @@ import type { Engine } from '../db/engine.js';
 import type { Wedding } from '../schema.js';
 import { scoreFromRuleRows, SCORING_RULES, caption, openCaption } from '../rules.js';
 import {
-  SEATED_GUESTS, LOBBY_GUESTS, ALL_GUESTS, SOCIAL_EDGES, TABLES, SEATS,
-  NEAR_EDGES, SCORE_UNION, OPEN_NOTES, MOVE_OR_SWAP, UNSEAT,
+  SEATED_GUESTS, ALL_GUESTS, SOCIAL_EDGES, TABLES, SEATS,
+  NEAR_EDGES, SCORE_UNION, OPEN_NOTES, MOVE_OR_SWAP,
 } from './queries.js';
 import { seedStatements } from '../db/seed.js';
 import {
@@ -60,7 +60,6 @@ export interface ViewSnapshot {
   };
   /** Per-render data (patched into the stable room). */
   seated: { guest: string; name: string; seat: string }[];
-  lobby: { guest: string; name: string; side: string; traits: string[]; bio: string }[];
   guests: { guest: string; name: string; side: string; traits: string[]; bio: string }[];
   social: { a: string; b: string; kind: string }[];
   score: ReturnType<typeof scoreFromRuleRows>;
@@ -113,7 +112,7 @@ export class GameController {
     this.view = {
       level,
       room: { tables: [], seats: [], near: [] },
-      seated: [], lobby: [], guests: [], social: [],
+      seated: [], guests: [], social: [],
       score: { total: 0, lines: [] }, sparks: [], openNotes: [],
       ruleQueries: SCORING_RULES.map((r) => ({ label: r.label, statement: r.statement, weight: r.weight })),
       reception: emptyReception(),
@@ -207,16 +206,15 @@ export class GameController {
 
   /** Refresh all per-render data from the graph, then render once. */
   private async refresh(myRev: number): Promise<void> {
-    const [seated, lobby, guests, social, scoreRows, openRows] = await Promise.all([
+    const [seated, guests, social, scoreRows, openRows] = await Promise.all([
       this.engine.run(SEATED_GUESTS),
-      this.engine.run(LOBBY_GUESTS),
       this.engine.run(ALL_GUESTS),
       this.engine.run(SOCIAL_EDGES),
       this.engine.run(SCORE_UNION),
       this.engine.run(OPEN_NOTES),
     ]);
     if (myRev !== this.revision) return; // stale — discard
-    for (const v of [seated, lobby, guests, social, scoreRows, openRows]) {
+    for (const v of [seated, guests, social, scoreRows, openRows]) {
       if (v.error) { this.view.error = v.error; this.view.busy = false; this.emit(); return; }
     }
     const nameOf = new Map<string, string>();
@@ -251,10 +249,6 @@ export class GameController {
       return { kind: rule.id, a, b, caption: text, weight: rule.weight };
     }).filter((s): s is NonNullable<typeof s> => s !== null);
     this.view.seated = seated.rows.map((r) => ({ guest: String(r['guest']), name: String(r['name']), seat: String(r['seat']) }));
-    this.view.lobby = lobby.rows.map((r) => ({
-      guest: String(r['guest']), name: String(r['name']), side: String(r['side']),
-      traits: (r['traits'] as string[]) ?? [], bio: String(r['bio'] ?? ''),
-    }));
     this.view.guests = guests.rows.map((r) => ({
       guest: String(r['guest']), name: String(r['name']), side: String(r['side']),
       traits: (r['traits'] as string[]) ?? [], bio: String(r['bio'] ?? ''),
@@ -284,27 +278,6 @@ export class GameController {
       }
       try {
         const res = await this.engine.run(MOVE_OR_SWAP, { guest, seat });
-        if (myRev !== this.revision) return;
-        if (res.error) throw new Error(res.error);
-        await this.refresh(myRev);
-      } catch (e) {
-        if (myRev === this.revision) {
-          this.view.error = (e as Error).message;
-          this.view.busy = false;
-          this.emit();
-        }
-      }
-    });
-  }
-
-  /** Return a guest to the lobby. */
-  unseat(guest: string): Promise<void> {
-    return this.enqueue(async () => {
-      const myRev = ++this.revision;
-      this.view.busy = true;
-      this.emit();
-      try {
-        const res = await this.engine.run(UNSEAT, { guest });
         if (myRev !== this.revision) return;
         if (res.error) throw new Error(res.error);
         await this.refresh(myRev);

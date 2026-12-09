@@ -207,7 +207,7 @@ export function portraitMarkup(seed: string, side: string, traits: readonly stri
   return out;
 }
 
-/** A standalone <svg> element (for HTML: lobby chips, beat cards). */
+/** A standalone <svg> element (for HTML: drag ghost, beat cards). */
 export function portraitSvg(seed: string, side: string, traits: readonly string[], className = ''): SVGSVGElement {
   const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
   svg.setAttribute('viewBox', `0 0 ${PORTRAIT_SIZE} ${PORTRAIT_SIZE}`);

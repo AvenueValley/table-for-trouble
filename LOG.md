@@ -4,11 +4,11 @@ Tracks completed work, decisions, concerns/open questions, and the TODO list.
 Evolving document; the design doc (`DESIGN.md`) is the spec, this is the ledger.
 
 > **HANDOFF (Dec 9):** the user is continuing with another agent. Read
-> `AGENTS.md`, then the snapshot and TODO below. The latest handoff commit
-> includes the UI work described in the snapshot. At the last implementation
-> pass the previous agent reported `make build`, `make check`, `make lint`,
-> 95/95 headless and 99/99 browser checks passing; this handoff did not rerun
-> them. Submission materials and the hint/planner features remain open.
+> `AGENTS.md`, then the snapshot and TODO below. At the last verification the
+> regular agent reported `make build`, `make check`, `make lint`, 166/166
+> headless and 105/105 browser checks passing. Submission materials and the
+> hint/planner features remain open. See the "Lobby removal" milestone below
+> for the most recent UI change.
 
 ## Where we are / what's next (handoff snapshot)
 
@@ -24,8 +24,8 @@ Evolving document; the design doc (`DESIGN.md`) is the spec, this is the ledger.
 - **Key files:** `src/ui/` (controller, render, queries, cascade, copy, goals,
   portraits, sound, confetti), `src/rules.ts` (SCORING_RULES + unified statement
   + signedScore), `src/db/` (adapter), `public/` (style.css, index.html, fonts/),
-  `spike/browser-smoke.mjs` (last reported 99 browser assertions), and
-  `tests/run.ts` (last reported 95 headless assertions).
+  `spike/browser-smoke.mjs` (105 browser assertions), and
+  `tests/run.ts` (166 headless assertions).
 - **Recent UI work after `513b554`:** drag completion/cancellation clears
   selection; Hothead gets a 💢-style SVG icon; gold badges get dark text;
   the selection hint says “Choose a seat”; the reception/status strip moves
@@ -310,6 +310,23 @@ Reviewed MiniMax M4's 6 commits (`3742d45` `f48a6ab` `7e6ebe1` `122c7f4` `690bce
 
 **Tests:** 166 headless (+20: every rule declares an open half; per rule, met ∩ open = ∅ and met ∪ open = the rule's universe; open rows tagged; score unaffected), 104 browser (+5: open notes render, carry captions and worths, sit alongside settled notes, are dashed).
 
+### Lobby removal (Dec 9)
+
+**User's reasoning:** the "Awaiting seats" panel is useless — it isn't used (all guests start seated), and relations aren't visible until guests are placed; making actual use of it would add busywork. Scrape it, give the board more space, move "Guest personalities" next to "Read the ribbons".
+
+**Confirmed options:** remove unseat + chip-drag (so no guest can become unplaceable); drop the inline how-to-play hint (the first-visit `?` help dialog covers it).
+
+**Implemented:**
+- `public/index.html` — removed the whole `.lobby-panel` section; moved `#trait-legend` into the side panel below `#ribbon-legend`.
+- `public/style.css` — `game-grid` is now 2 columns (`"room notes"`, room `4.2fr` dominant); removed `.lobby`, `.lobby-chip`, `.chip-traits`, `.hint`, `.pill` styles and the lobby media-query rows; `.board.frozen` keeps its own pointer-events rule; cleaned the focus-visible + reduced-motion selectors.
+- `src/main.ts` — removed `renderLobby()`, lobby element refs, chip-drag `pointerdown` listener, right-click unseat handler, `lobbyEl` frozen toggle, and the static-copy lines for the hint/heading. Kept **board-token dragging (seat-to-seat swap)** and tap-to-seat.
+- `src/ui/controller.ts` — removed `ViewSnapshot.lobby`, the `LOBBY_GUESTS` query from `refresh()`, and the now-dead `unseat()` method.
+- `src/ui/copy.ts` — removed dead `HOW_TO_PLAY` and `LABELS.lobbyHeading`. Updated stale lobby comments in `schema.ts` and `portraits.ts`.
+- **Kept** the engine-level `LOBBY_GUESTS` / `UNSEAT` queries and their headless tests (they test the graph layer + seating invariants, not the UI).
+- `spike/browser-smoke.mjs` — rewrote the unseat/chip-drag section into seat-to-seat swap drag assertions: no lobby chips, right-click keeps everyone seated, drag a seated token to another seat swaps, a swap keeps all 8 seated, drag clears selection, first click after a swap selects without re-swapping. Retargeted the gold-text contrast check from `#lobby-count` to `#help-toggle`.
+
+**Verification:** `make build`, `make check`, `make lint`, 166/166 headless, **105/105 browser** (+1 net), zero console errors. Screenshot confirms the board now dominates the width and "Guest personalities" sits under "Read the ribbons".
+
 
 ---
 
@@ -413,6 +430,7 @@ Build order (each step keeps tests green; no 2nd source of truth):
 - [ ] **Bet 5: planner mode** — CSV import, auto-seat (reuse hint query), export chart + `.rl` store. The 20-pt usefulness story.
 - [ ] Daily seeded wedding + progress map (localStorage — `tft-progress` already exists, so a map is cheap) + gossip column.
 - [x] **Planner's notes show the unmet half too — DONE (Dec 9)**. Every rule gained an `openStatement`/`openCaption` (the unmet half of the same constraint); red, dashed notes lead the panel, green ones follow. The two halves partition each rule's satisfiable set (asserted per rule), and the open half never enters the score. 166 headless + 104 browser.
+- [x] **Lobby panel removed — DONE (Dec 9)**. The "Awaiting seats" tray was unused (relations only appear once guests are placed; using it would be busywork). Removed the panel, chips, chip-drag, right-click unseat, and how-to-play hint; board now takes the full width (2-column grid); "Guest personalities" legend moved into Planner's notes below "Read the ribbons". Seat-to-seat swap drag + tap-to-seat carry the game. 166 headless + 105 browser. See the lobby-removal milestone.
 - [ ] **Fix the review's open concerns** (HANDOFF_NOTES §3): 40-guest@420px hit targets (text seat picker), confetti over controls, `patchTokenMood()` no-op, per-guest relationship text list, query drawer showing the unified statement. None blocking.
 - [x] **FULL visual identity + voice — DONE (39/39 browser)**. Implemented `VISUAL_IDENTITY.md`: palette, self-hosted serif (TFT Serif, OFL), linen/place-card/ribbon SVG art, trait seals, redundant ribbon encoding, newspaper results, `data-goal` mode CSS (toggle UI is Bet 4), centralized microcopy (`copy.ts`), 3 reduced-motion-gated micro-interactions, dark mode, stable DOM nodes. See the "Visual identity milestone" section above + § "Deferred" for honesty-gated bits (results headlines, trait mechanics, stars) that belong to Bet 4.
 - [x] `make dev` — user tried it, "good at a glance" (Dec 8). Default port **8000** (commit `5c3d09b`). Smoke test uses `PORT=8099` via env, never collides.

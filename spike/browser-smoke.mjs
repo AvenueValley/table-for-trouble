@@ -93,7 +93,7 @@ try {
   const mastheadTitle = await page.locator('#game-title').textContent();
   log(mastheadTitle === 'Table for Trouble', 'masthead title', mastheadTitle ?? '');
   log((await page.locator('#game-subtitle').textContent()) === 'You seat them. They take it personally.', 'game subtitle');
-  // ---- Portraits: every token, chip and beat card shows the same face ----
+  // ---- Portraits: every token and beat card shows the same face ----
   log(await page.locator('.guest-token .token-portrait .pt').count() === 8, 'every seated token carries a portrait',
     String(await page.locator('.guest-token .token-portrait .pt').count()));
   log(await page.locator('.token-portrait .pt-frame').count() === 8, 'portraits are framed');
@@ -207,12 +207,12 @@ try {
     const s = document.querySelector('g.seat[data-seat-id="s1"]');
     s.dataset.marker = 'keepme';
   });
-  const firstChip = page.locator('.lobby-chip').first();
-  // Lobby is empty when all 8 are seated, so select via a seated token instead.
+  // No lobby panel: every guest is on the board. Select a seated token.
   const g1 = page.locator('.guest-token[data-guest-id="g1"]');
   await g1.click();
   log(await page.locator('#selection-hint').textContent() === 'Seating Ada. Choose a seat.',
     'selection hint allows any seat, including an occupied one');
+  log(await page.locator('.lobby-chip').count() === 0, 'no lobby chips remain', String(await page.locator('.lobby-chip').count()));
   await page.evaluate(() => {
     const s = document.querySelector('g.seat[data-seat-id="s1"]');
     window.__sameNode = s?.dataset.marker === 'keepme';
@@ -244,35 +244,30 @@ try {
   log(await page.locator('.guest-token[data-guest-id="g1"]').getAttribute('data-seat-id') === 's3',
     'g1 token now tagged with seat s3');
 
-  // No parallel copy: the graph is the state. Unseat via right-click (contextmenu)
-  // -> lobby chip appears, token count drops.
+  // Right-click no longer unseats: a guest can never become unplaceable.
   const g2 = page.locator('.guest-token[data-guest-id="g2"]');
   await g2.click({ button: 'right' });
   await page.waitForTimeout(300);
-  log(await page.locator('.lobby-chip').count() === 1, 'unseat puts guest in lobby', String(await page.locator('.lobby-chip').count()));
-  log(await page.locator('.guest-token.seated').count() === 7, 'unseat removes the token', String(await page.locator('.guest-token.seated').count()));
+  log(await page.locator('.guest-token.seated').count() === 8, 'right-click keeps every guest seated',
+    String(await page.locator('.guest-token.seated').count()));
+  log(await page.locator('.lobby-chip').count() === 0, 'no lobby tray appears on right-click');
 
-  // Drag: drag the lobby chip onto a seat via pointer events (Playwright mouse).
-  const chip = page.locator('.lobby-chip').first();
+  // Drag a SEATED token between seats: the real swap mechanic (no lobby).
+  const dragToken = page.locator('.guest-token[data-guest-id="g2"]');
   const target = page.locator('g.seat[data-seat-id="s5"] .seat-circle');
-  const cb = await chip.boundingBox();
+  const db = await dragToken.boundingBox();
   const tb = await target.boundingBox();
-  await page.mouse.move(cb.x + cb.width / 2, cb.y + cb.height / 2);
+  await page.mouse.move(db.x + db.width / 2, db.y + db.height / 2);
   await page.mouse.down();
-  await page.mouse.move(cb.x + cb.width / 2 + 20, cb.y + cb.height / 2 + 20, { steps: 3 });
   await page.mouse.move(tb.x + tb.width / 2, tb.y + tb.height / 2, { steps: 8 });
   await page.mouse.up();
   await page.waitForTimeout(400);
-  // lobby -> occupied seat: the dragged guest lands in s5 and the previous
-  // occupant (g6) is bumped to the lobby. So one chip remains (a different
-  // guest) and g2 is now seated at s5.
-  const draggedSeated = await page.locator('.guest-token[data-guest-id="g2"][data-seat-id="s5"]').count();
-  const lobbyGuest = await page.locator('.lobby-chip').first().getAttribute('data-guest-id');
-  log(draggedSeated === 1, 'drag landed g2 in seat s5', String(draggedSeated));
-  log(lobbyGuest !== null && lobbyGuest !== 'g2', 'previous occupant bumped to lobby', String(lobbyGuest));
-  log(await page.locator('.guest-token.selected, .lobby-chip.selected').count() === 0, 'drag clears guest selection');
+  log(await page.locator('.guest-token[data-guest-id="g2"][data-seat-id="s5"]').count() === 1,
+    'drag a seated token to another seat swaps them');
+  log(await page.locator('.guest-token.seated').count() === 8, 'a swap keeps all 8 guests seated');
+  log(await page.locator('.guest-token.selected').count() === 0, 'drag clears guest selection');
 
-  // A seated-to-seated drag swaps once; the next click selects instead of moving g2 again.
+  // A seated-to-seated drag swaps once; the next click selects instead of moving again.
   const swapFrom = await target.boundingBox();
   const swapTo = await page.locator('g.seat[data-seat-id="s3"] .seat-circle').boundingBox();
   await page.mouse.move(swapFrom.x + swapFrom.width / 2, swapFrom.y + swapFrom.height / 2);
@@ -451,8 +446,8 @@ try {
 
   for (const colorScheme of ['light', 'dark']) {
     await page.emulateMedia({ colorScheme });
-    const badge = await page.locator('#lobby-count').evaluate((el) => getComputedStyle(el).color);
-    log(badge === 'rgb(59, 35, 48)', `yellow lobby badge has dark text in ${colorScheme} mode`, badge);
+    const goldText = await page.locator('#help-toggle').evaluate((el) => getComputedStyle(el).color);
+    log(goldText === 'rgb(59, 35, 48)', `gold help toggle has dark text in ${colorScheme} mode`, goldText);
   }
   await page.emulateMedia({ colorScheme: null });
 

@@ -216,7 +216,7 @@ select {
   background: var(--panel); color: var(--ink);
   box-shadow: 0 3px 0 var(--outline); cursor: pointer;
 }
-select:focus-visible, .btn:focus-visible, .lobby-chip:focus-visible, .mode-toggle:focus-visible, .sound-toggle:focus-visible, .help-toggle:focus-visible {
+select:focus-visible, .btn:focus-visible, .mode-toggle:focus-visible, .sound-toggle:focus-visible, .help-toggle:focus-visible {
   outline: 3px solid var(--sky); outline-offset: 2px;
 }
 .sound-toggle, .help-toggle {
@@ -244,13 +244,6 @@ main { max-width: 1640px; margin: 0 auto; padding: 1rem 1.25rem 2.5rem; }
   margin: 0 0 .6rem; font-family: var(--round); font-weight: 800; font-size: 1.3rem;
   line-height: 1.1; color: var(--ink);
 }
-.hint { margin: 0 0 .8rem; color: var(--muted); font-size: .9rem; font-family: var(--hand); font-weight: 700; }
-.pill {
-  display: inline-grid; place-items: center; min-width: 1.7rem; height: 1.7rem; padding: 0 .45rem;
-  background: var(--gold); color: var(--on-gold); border: 2.5px solid var(--outline); border-radius: 99px;
-  font-size: .85rem; font-weight: 800; font-variant-numeric: tabular-nums;
-}
-
 .status {
   flex: 1 1 18rem; min-width: 0; padding: .5rem 1rem; border-radius: 99px;
   background: var(--panel); border: 3px solid var(--outline);
@@ -261,45 +254,26 @@ main { max-width: 1640px; margin: 0 auto; padding: 1rem 1.25rem 2.5rem; }
 .status[data-state="error"] { background: var(--drama-soft); color: var(--drama-ink); }
 .status.busy { font-style: italic; }
 
-/* ---- Layout: room dominant, 3-column grid (tested DOM order preserved) ---- */
+/* ---- Layout: the room is the whole show, notes to one side (no lobby) ---- */
 .game-grid {
   display: grid; gap: 1rem; align-items: start;
-  grid-template-columns: minmax(12rem, 1fr) minmax(0, 3.4fr) minmax(13rem, 1.25fr);
-  grid-template-areas: "lobby room notes";
+  grid-template-columns: minmax(0, 4.2fr) minmax(13rem, 1.25fr);
+  grid-template-areas: "room notes";
 }
-.lobby-panel { grid-area: lobby; min-width: 0; }
 .room-panel  { grid-area: room; min-width: 0; }
 .side-panel  { grid-area: notes; min-width: 0; }
 .room-panel { padding: clamp(.7rem, 1.4vw, 1.1rem); }
 @media (max-width: 70rem) {
-  .game-grid { grid-template-columns: minmax(12rem, 1fr) minmax(0, 3fr); grid-template-areas: "lobby room" "notes notes"; }
+  .game-grid { grid-template-columns: minmax(0, 3fr) minmax(13rem, 1.1fr); }
 }
 @media (max-width: 44rem) {
   main { padding-inline: .7rem; }
   .topbar { flex-wrap: wrap; padding-inline: .8rem; }
   .masthead-tools { justify-content: flex-start; }
-  .game-grid { grid-template-columns: minmax(0, 1fr); grid-template-areas: "lobby" "room" "notes"; }
-  .lobby { max-height: 10rem; overflow-y: auto; }
+  .game-grid { grid-template-columns: minmax(0, 1fr); grid-template-areas: "room" "notes"; }
 }
 
-/* ---- Lobby: guest chips are little name tags with a portrait ---- */
-.lobby { display: flex; flex-wrap: wrap; gap: .5rem; min-height: 60px; }
-.lobby-chip {
-  display: inline-flex; align-items: center; gap: .5rem;
-  padding: .25rem .8rem .25rem .25rem; border: 3px solid var(--outline); border-radius: 99px;
-  background: var(--panel); cursor: grab; user-select: none; touch-action: none;
-  font-family: var(--round); font-size: .92rem; font-weight: 800; color: var(--ink);
-  box-shadow: 0 3px 0 var(--shadow);
-  transition: transform .12s, box-shadow .12s, background .12s;
-}
-.lobby-chip:hover { transform: translateY(-2px); box-shadow: 0 5px 0 var(--shadow); }
-.lobby-chip:active { transform: translateY(2px); box-shadow: 0 1px 0 var(--shadow); }
-.lobby-chip.selected { background: var(--gold-light); color: var(--on-gold); box-shadow: 0 3px 0 var(--accent); }
-.lobby-chip.selected .chip-traits { color: var(--on-gold); }
-.lobby-chip .pt-svg { width: 2.5rem; height: 2.5rem; flex: none; }
-.chip-traits { font-size: .72rem; color: var(--muted); font-family: var(--hand); font-weight: 700; }
-.lobby.frozen, .board.frozen { pointer-events: none; }
-.board.frozen { opacity: 1; } /* frozen board must not dim the cascade spotlight */
+.board.frozen { pointer-events: none; opacity: 1; } /* frozen board must not dim the cascade spotlight */
 
 /* ---- Legends: visible, redundant encodings ---- */
 .legend { margin-top: 1rem; border-top: 3px dotted var(--outline); padding-top: .7rem; }
@@ -690,5 +664,4 @@ main { max-width: 1640px; margin: 0 auto; padding: 1rem 1.25rem 2.5rem; }
 .raw { display: none; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0s !important; transition-duration: 0s !important; }
-  .lobby-chip:hover, .lobby-chip:active { transform: none; }
 }

@@ -10,8 +10,6 @@
 
 export const TITLE = 'Table for Trouble';
 export const SUBTITLE = 'You seat them. They take it personally.';
-export const HOW_TO_PLAY =
-  'Pick a guest, then a seat — or drag their place card. Follow the ribbons to see who has history.';
 
 export const HELP = {
   label: 'How to play',
@@ -94,7 +92,6 @@ export const INCIDENT_COPY = {
 
 // --- Panel / heading labels ------------------------------------------------
 export const LABELS = {
-  lobbyHeading: 'Awaiting seats',
   roomHeading: 'The seating chart',
   notesHeading: "Planner's notes",
   ribbonKey: 'Read the ribbons',

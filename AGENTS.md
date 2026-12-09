@@ -42,8 +42,8 @@ make build                         # tsc → build/ → public/app/, copies publ
 make dev                           # static server at http://localhost:8000
 make check                         # tsc --noEmit
 make lint                          # oxlint
-make test                          # 95/95 headless WASM tests (tests/run.ts)
-node spike/browser-smoke.mjs       # 99/99 Playwright browser tests
+make test                          # 166/166 headless WASM tests (tests/run.ts)
+node spike/browser-smoke.mjs       # 105/105 Playwright browser tests
 make stores                        # rebuild committed .rl stores (NOT byte-deterministic)
 ```
 
@@ -81,8 +81,11 @@ dev-only) uses a cached Chromium binary; `spike/browser-smoke.mjs` and
 
 ## Current status
 
-The latest handoff commit includes the recent UI work; see `LOG.md`'s handoff
-snapshot and last reported verification (95 headless / 99 browser). Five levels
-are playable; the hint, planner mode and submission materials remain open.
-Playtest and agree priorities with the user; the verified deadline is Dec 11,
-6pm PST. `LOG.md` has the detailed checklist.
+See `LOG.md`'s handoff snapshot; last verification 166 headless / 105 browser.
+Five levels are playable. The "Awaiting seats" lobby panel was removed (board
+now full width; "Guest personalities" legend lives in Planner's notes) — seat-
+to-seat swap drag + tap-to-seat carry the game; there is no unseat/chip tray.
+An MIT `LICENSE` exists but no `README.md` yet. The hint (Bet 2), planner mode
+(Bet 5) and submission materials remain open. Playtest and agree priorities
+with the user; the verified deadline is Dec 11, 6pm PST. `LOG.md` has the
+detailed checklist.

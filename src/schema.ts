@@ -73,7 +73,7 @@ export interface Wedding {
   seats: Seat[];
   tables: Table[];
   social: SocialEdge[];
-  /** Initial seating. May be empty (guests start in the lobby). */
+  /** Initial seating. Every guest is seated at level load. */
   seating: SeatingEdge[];
   spatial: Spatial;
 }

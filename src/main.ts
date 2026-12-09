@@ -19,7 +19,7 @@ import { incidentCaption, tableLabel, WAVE_LABELS } from './ui/cascade.js';
 import { signedScore } from './rules.js';
 import type { ReceptionView } from './ui/controller.js';
 import {
-  TITLE, SUBTITLE, HOW_TO_PLAY, HELP, ENGINE_LINE, LABELS, CONTROLS, STATUS,
+  TITLE, SUBTITLE, HELP, ENGINE_LINE, LABELS, CONTROLS, STATUS,
   SCORE_LABEL, DRAMA_LABEL, RESULTS, MODES, TRAITS,
   RIBBON_ORDER, relationshipLabel, TRAIT_ORDER, traitName,
 } from './ui/copy.js';
@@ -30,11 +30,9 @@ const LEVELS = LEVEL_DEFS;
 const $ = <T extends HTMLElement = HTMLElement>(id: string): T => document.getElementById(id) as T;
 const status = $('status');
 const board = $('board');
-const lobbyEl = $('lobby');
 const sparksEl = $('sparks');
 const queriesEl = $('queries');
 const scoreEl = $('total-score');
-const lobbyCount = $('lobby-count');
 const roomTitle = $('room-title');
 const selectionHint = $('selection-hint');
 const dragLayer = $('drag-layer');
@@ -58,9 +56,7 @@ const ribbonLegendRows = $('ribbon-legend-rows');
 const traitLegendRows = $('trait-legend-rows');
 const gameTitle = $('game-title');
 const gameSubtitle = $('game-subtitle');
-const lobbyHeading = $('lobby-heading');
 const notesHeading = $('notes-heading');
-const howToPlay = $('how-to-play');
 const levelPickerLabel = $('level-picker-label');
 const queriesSummary = $('queries-summary');
 const queriesIntro = $('queries-intro');
@@ -140,7 +136,6 @@ function render(view: ViewSnapshot, ui: EphemeralState): void {
   patchRoom(nodes, view, ui);
   patchReception(nodes, view.reception.active);
   nodes.svg.classList.toggle('dense', view.guests.length > 20 && ui.ribbons === 'all' && ui.selectedGuest === null);
-  renderLobby(view, ui);
   renderScore(view);
   renderHud(view, ui);
   renderQueries(view);
@@ -155,33 +150,6 @@ function render(view: ViewSnapshot, ui: EphemeralState): void {
   status.dataset.state = view.error ? 'error' : 'ready';
   status.classList.toggle('busy', view.busy);
   raw.textContent = JSON.stringify(view.room.tables, null, 2);
-}
-
-function renderLobby(view: ViewSnapshot, ui: EphemeralState): void {
-  // Lobby chips are small; full rebuild is acceptable here because pointer
-  // capture is taken on document (a stable ancestor), not on a chip node.
-  lobbyEl.textContent = '';
-  lobbyCount.textContent = String(view.lobby.length);
-  for (const g of view.lobby) {
-    const chip = document.createElement('button');
-    chip.className = `lobby-chip side-${g.side}`;
-    chip.dataset.guestId = g.guest;
-    chip.type = 'button';
-    chip.setAttribute('aria-pressed', String(ui.selectedGuest === g.guest));
-    if (ui.selectedGuest === g.guest) chip.classList.add('selected');
-    const avatar = portraitSvg(g.name, g.side, g.traits);
-    const name = document.createElement('span');
-    name.textContent = g.name;
-    chip.append(avatar, name);
-    if (g.traits.length) {
-      const tr = document.createElement('span');
-      tr.className = 'chip-traits';
-      tr.textContent = g.traits.map(traitName).join(', ');
-      chip.appendChild(tr);
-    }
-    chip.setAttribute('aria-label', `${g.name}${g.traits.length ? ' · ' + g.traits.map(traitName).join(', ') : ''}`);
-    lobbyEl.appendChild(chip);
-  }
 }
 
 function renderScore(view: ViewSnapshot): void {
@@ -354,13 +322,10 @@ function renderQueries(view: ViewSnapshot): void {
 function applyStaticCopy(): void {
   gameTitle.textContent = TITLE;
   gameSubtitle.textContent = SUBTITLE;
-  howToPlay.textContent = HOW_TO_PLAY;
   levelPickerLabel.textContent = LABELS.chooseWedding;
   notesHeading.textContent = LABELS.notesHeading;
   queriesSummary.textContent = LABELS.behindChart;
   queriesIntro.textContent = `${LABELS.behindChartIntro} ${ENGINE_LINE}`;
-  // Lobby heading keeps its count pill; set only the text node.
-  lobbyHeading.firstChild!.textContent = `${LABELS.lobbyHeading} `;
   ribbonLegendRows.parentElement!.querySelector('h3')!.textContent = LABELS.ribbonKey;
   traitLegendRows.parentElement!.querySelector('h3')!.textContent = LABELS.traitLegend;
   // Control labels.
@@ -443,7 +408,6 @@ function renderReception(view: ViewSnapshot): void {
   backBtn.hidden = r.phase === 'seating';
 
   // Seating is frozen during the reception/results (pointer + keyboard).
-  lobbyEl.classList.toggle('frozen', r.phase !== 'seating');
   board.classList.toggle('frozen', r.phase !== 'seating');
 
   // Beat caption (one incident at a time). Mechanical facts stay on their own
@@ -714,12 +678,8 @@ function seatingLocked(): boolean {
 
 document.addEventListener('pointerdown', () => { suppressClick = false; }, { capture: true });
 
-// Event delegation on stable containers.
-lobbyEl.addEventListener('pointerdown', (e) => {
-  if (seatingLocked()) return;
-  const g = guestFromEvent(e.target);
-  if (g && e.button === 0) startDrag(g, e);
-});
+// Event delegation on stable containers. Seated tokens are dragged between
+// seats (a swap); there is no lobby tray any more.
 board.addEventListener('pointerdown', (e) => {
   if (seatingLocked()) return;
   const g = guestFromEvent(e.target);
@@ -769,7 +729,7 @@ document.addEventListener('click', (e) => {
     return;
   }
   if (seat) {
-    // Occupied seat with no selection -> offer to unseat that guest.
+    // Occupied seat with no selection -> select that guest (tap-to-seat).
     const view = controller.getView();
     const occupant = view.seated.find((s) => s.seat === seat);
     if (occupant) controller.selectGuest(occupant.guest);
@@ -786,15 +746,6 @@ document.addEventListener('keydown', (e) => {
   const ui = controller.getUI();
   if (seat && ui.selectedGuest) { e.preventDefault(); justMoved.add(ui.selectedGuest); void controller.moveGuest(ui.selectedGuest, seat); controller.selectGuest(null); }
   else if (guest) { e.preventDefault(); controller.selectGuest(ui.selectedGuest === guest ? null : guest); }
-});
-
-// Right-click / contextmenu on a seated guest -> return to lobby.
-board.addEventListener('contextmenu', (e) => {
-  if (seatingLocked()) return;
-  const guest = guestFromEvent(e.target);
-  if (!guest) return;
-  e.preventDefault();
-  controller.unseat(guest);
 });
 
 // ---------------------------------------------------------------------------
