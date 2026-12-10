@@ -45,8 +45,8 @@ make build                         # tsc → build/ → public/app/, copies publ
 make dev                           # static server at http://localhost:8000
 make check                         # tsc --noEmit
 make lint                          # oxlint
-make test                          # 166/166 headless WASM tests (tests/run.ts)
-node spike/browser-smoke.mjs       # 105/105 Playwright browser tests
+make test                          # 357/357 headless WASM tests (tests/run.ts)
+node spike/browser-smoke.mjs       # 115/115 Playwright browser tests
 make stores                        # rebuild committed .rl stores (NOT byte-deterministic)
 ```
 
@@ -92,14 +92,21 @@ and confirm `git status` is empty after committing.
   count of tellings in the grapevine. Trait names in captions must match the
   legend (Peacemaker, Correspondent, Hothead). `tests/run.ts` quotes several
   captions verbatim; update the assertions with the copy.
+- **The hint's rule mirror.** `src/ui/hint.ts` mirrors every rule in
+  `SCORING_RULES` so it can rank swaps without the engine. It is safe only
+  because `tests/run.ts` proves it equals the engine per level; when a rule
+  changes, change its mirror in the same commit or the build fails. The hint
+  ranks by Seating score only: never let its copy promise less reception
+  drama, which it does not evaluate. It suggests; it never moves a guest.
 
 ## Current status
 
-See `LOG.md`'s handoff snapshot; last verification 310 headless / 105 browser.
+See `LOG.md`'s handoff snapshot; last verification 357 headless / 115 browser.
 Five levels are playable. The "Awaiting seats" lobby panel was removed (board
 now full width; "Guest personalities" legend lives in Planner's notes) — seat-
 to-seat swap drag + tap-to-seat carry the game; there is no unseat/chip tray.
-An MIT `LICENSE` and a `README.md` (prescribed template) exist. The hint (Bet
-2), planner mode (Bet 5), the demo video and the repo topic tag remain open.
+An MIT `LICENSE` and a `README.md` (prescribed template) exist. The hint
+("Who should swap?") is done. Planner mode (Bet 5), the demo video and the
+repo topic tag remain open.
 Playtest and agree priorities with the user; the verified deadline is Dec 11,
 6pm PST. `LOG.md` has the detailed checklist.

@@ -51,17 +51,25 @@ rule definitions, and the live sparks panel shows **all** the drama. This is
 the single biggest gameplay-quality win and directly feeds the 30-pt
 "Relate and connected context" criterion.
 
-### 2. The hint is a graph query, not a search in JS ("who should swap?")
-The hint should feel like the database reasoning with you. Implement it as a
-**parameterised Cypher query over candidate swaps**: for each pair of seats,
-hypothetically swap the occupants and recompute the rule matches, returning
-the single swap with the best delta. If that is too heavy as pure Cypher, do a
-bounded greedy over `UNWIND $candidates` with a `CALL { … }` subquery that
-scores each candidate from the same rules. The key design constraint: the hint
-must use the **same rules** as the score, and its reasoning must be inspectable
-in the query drawer (show the query + the winning row). That turns the hint
-into a Relate showcase rather than a hidden JS heuristic. A "best possible
-score" target per level (computed once at load) gives the player a goal.
+### 2. The hint ("who should swap?") — DONE Dec 10, with one change of shape
+The original plan was a parameterised Cypher query over candidate swaps. It
+was measured on the real engine before being built: a score costs 6–10 ms and
+the showpiece has 780 swaps, so exhaustive Cypher takes about 8 seconds, and a
+Cypher query to narrow the candidates (140 ms) was slower than not bothering.
+
+**What shipped instead, keeping both design constraints:** a TypeScript mirror
+of the scoring rules (`src/ui/hint.ts`) ranks every swap, and the mirror is
+*proven equal to the engine* by the test suite, per level, on random swaps, so
+it uses the same rules by construction rather than by promise. The engine still
+reasons with the player: `HINT_EVIDENCE` is read-only Cypher that returns every
+relationship the proposed pair is part of, shown in the query drawer, and asking
+for a hint opens that drawer. That is the honest Relate showcase: the graph
+supplies the seating, the social edges and the evidence; the ranking is a pure
+function over a snapshot, because that is what the measurements said to do.
+
+Decisions kept from the planning session: rank in JS, mode-aware, suggest only.
+Added by measurement: no temporary write to verify (the mirror's equality is
+tested instead). Still open from this bet: a "best possible score" per level.
 
 ### 3. Fix the spatial layer so the cascade reads spatially
 `roundTableLayout()` currently makes every table `NEAR` every other, so wave-2

@@ -5,11 +5,11 @@ Evolving document; the design doc (`DESIGN.md`) is the spec, this is the ledger.
 
 > **HANDOFF (Dec 10, latest):** the user is continuing with another agent.
 > Read `AGENTS.md`, then the snapshot and TODO below. At the last verification
-> (the incident-copy second round) `make build`, `make check`, `make lint`,
-> **310/310** headless and **105/105** browser checks passed. Submission
-> materials and the hint/planner features remain open. See the incident-copy
-> milestone below for the most recent change, and the TODO for the debt
-> rule that is missing and the masthead defect found at tablet width.
+> (the hint) `make build`, `make check`, `make lint`, **357/357** headless and
+> **115/115** browser checks passed. Submission materials and planner mode
+> remain open; the hint (bet 2) is done. See the hint milestone below for the
+> most recent change, and the TODO for the debt rule that is missing and the
+> masthead defect found at tablet width.
 >
 > **Dec 10: no more commit logging.** The commit table was removed because it
 > duplicated `git log` and had drifted from it. See "Git quirks" below. Older
@@ -50,9 +50,10 @@ Evolving document; the design doc (`DESIGN.md`) is the spec, this is the ledger.
   The subtitle and incident copy plus `CANDIDATES.md` were committed in `513b554`.
 - **Next, subject to the user's priorities:** playtest the current loop and
   goal thresholds, especially whether cascades are predictable; decide a
-  realistic scope for planner mode (Bet 5) and the inspectable Cypher swap hint
-  (Bet 2); reserve time for submission. A hint using the seating score must not
-  promise reduced reception drama unless it actually evaluates the cascade.
+  realistic scope for planner mode (Bet 5); reserve time for submission
+  (the demo video and the repo topic tag). The hint (Bet 2) is done: it ranks
+  by Seating score only and its copy never promises reduced reception drama,
+  which it does not evaluate.
   Remaining accessibility gaps include 40-guest phone hit targets (the text
   seat picker was never built) and a textual per-guest relationship list.
   Other concerns include confetti over controls, `patchTokenMood()` being a
@@ -441,6 +442,31 @@ The user chose “Two Tables Over” over “The Correspondents Are Busy” beca
 
 **Verification (run by GLM-5.4, Dec 10, on top of `7c00ad6`):** `make build`, `make check`, `make lint`, **310/310 headless, 105/105 browser**, zero console errors. The browser test asserts no caption text, so it needed no change. Every caption the shipped build produces was printed for the tutorial's five incidents and read; `spike/cascade-screenshot.png` was refreshed by the smoke run and shows the feud line with both new suffixes.
 
+### Hint: "Who should swap?" (Dec 10)
+
+**Context.** An earlier session planned this (GAMEPLAN bet 2) and the user made three decisions there, which were kept: rank candidates in JS and confirm with the engine; mode-aware; suggest only, the player applies the swap. That session wrote no code. This implementation started from its decisions and measured everything on the real engine before choosing a shape.
+
+**What was measured, and what it decided:**
+- A full score costs 6–10 ms. The showpiece has 780 possible swaps, so scoring each one in Cypher would take about 8 seconds. Exhaustive Cypher ranking is out.
+- A Cypher query to narrow the candidates was built and measured, then **removed**: 140 ms for the query plus ranking, against 30 ms to score all 780 swaps in TypeScript, with the same winner on every level.
+- Verifying the winner by writing, scoring and un-writing round-trips cleanly (100/100) but was also dropped: the mirror is proven equal to the engine, so a temporary write would guard against a failure that does not occur, inside the serialized queue, with a crash window.
+
+**What shipped:**
+- `src/ui/hint.ts`: a TypeScript mirror of the seven scoring rules, pure, over a snapshot the controller already holds. `bestSwap()` ranks every swap of two seated guests for the current mode. Ties break on fewest changed rule instances, then guest ids, so it is deterministic. Returns null at a local optimum.
+- `GameController.askHint()`: enqueued like a move, discarded by the revision token if the player moves first, refused during the reception. Any move, mode switch or level change retires the hint. `hintEvidence()` runs the drawer's query through the same queue.
+- `HINT_EVIDENCE` (`queries.ts`): read-only Cypher returning every relationship the proposed pair is part of, with same-table and neighbouring flags. This is the engine's own account, for the drawer.
+- UI: a **Who should swap?** button at the top of Planner's notes; a sky-blue card (advice, not a verdict) naming the two guests as tappable buttons that select them on the board; the changes spelled out in the planner's voice (at most three per sentence, the rest counted); how to apply it; **Never mind**. Calm leads with what the swap mends, burn with what it breaks. Asking opens the engine room so the Cypher is inspectable, but does not scroll away from the board; the card points down to it. **Hint used** appears on the results screen, as a note and not a penalty.
+- Copy in `copy.ts` under `HINT`. The card never mentions reception drama: the hint ranks by seating score only, and the cascade is not evaluated.
+
+**The stuck case is real.** On the tutorial's starting seating in Let It Burn no single swap lowers satisfaction, because that seating is deliberately bad for calm. The card says so and suggests moving two guests, rather than inventing a suggestion.
+
+**Proof the mirror is safe** (`tests/run.ts`): per level, the mirror's match set equals the engine's on the starting seating and on random swaps (269 swaps when written; 750 more in a one-off probe), the chosen swap is optimal against brute force in both modes, ranking is deterministic, gains minus losses equal the delta, and a new rule without a mirror throws. Any rule change that is not mirrored fails the build.
+
+**Found while building, and fixed:** a `display:flex` class was overriding the HTML `hidden` attribute, so the card showed before it was asked for (the stylesheet's `[hidden]` rule now covers it); in burn mode the card named the swap but not what it broke; the engine room was closed, so the drawer's evidence was unreachable.
+
+**Verification:** `make build`, `make check`, `make lint`, **357/357 headless, 115/115 browser**, zero console errors. Eleven browser assertions cover: hidden until asked, the optimal tutorial swap (Cleo and Eve), the explanation, no promise about drama, suggest-only, click-to-select, the drawer evidence, applying the swap clears the hint, the burn answer, and dismissal. Also checked by hand at 1280px and 420px: the card fits, and the name buttons meet 24px.
+
+**Not done, by choice:** no hints per level, no cascade evaluation, no hint during the reception, no auto-apply. "Best possible score" per level (the rest of the game plan's bet 2) is still open.
 
 ---
 
@@ -544,7 +570,7 @@ Build order (each step keeps tests green; no 2nd source of truth):
 - [x] **Masthead subtitle — DONE (Dec 10)**. Replaced “You seat them. They take it personally.” with “A seating-chart game about exes, feuds, and favours.” The user liked “Keep the peace. Or don't.” more but chose to be descriptive: the judging brief is not a game jam, and judges should see at once that this is a game and what of. The full round (twenty GLM-5.4 candidates + the user's three with revisions) is in `CANDIDATES.md` § Subtitle. See the milestone below.
 - [ ] **Debt has no scoring rule (found Dec 10, not fixed).** `OWES` is not in `SCORING_RULES`, so Planner's notes never warn that two people with a debt are seated together; it surfaces only as a wave-0 spark at the reception. Feuds and exes each have an “apart” rule. Adding one means a new rule with both halves (`statement` + `openStatement`), a weight, and a place in the partition tests. Note the incident stores the pair in id order, so any “A owes B” caption would need the debtor's id stored on the incident first.
 - [ ] **Masthead at tablet width (found Dec 10, not fixed).** The masthead's logo column shrinks to fit a short subtitle, so with a short line (roughly 40 characters or fewer, the old one included) the logo wraps to two lines and the `?` button drops onto its own row: 183px tall at 900px instead of 145px. The new subtitle is long enough to hide this, but the cause is still in the CSS. It will come back if the subtitle is ever shortened or translated. Fix in the masthead CSS (a minimum width for the logo column, or `white-space: nowrap` on the logo), not in the choice of subtitle.
-- [ ] **Bet 2: hint as a Cypher query** ("who should swap?"), sharing the score's brain, inspectable in the drawer.
+- [x] **Bet 2: hint ("who should swap?") — DONE (Dec 10)**. A TypeScript mirror of the scoring rules ranks every swap; the engine confirms the proposed pair's relationships in Cypher for the drawer. Mode-aware, suggest-only, honest when stuck. The mirror is proven equal to the engine in `tests/run.ts`. 357 headless + 115 browser. See the hint milestone. Still open from the original plan: a "best possible score" per level.
 - [ ] **Bet 5: planner mode** — CSV import, auto-seat (reuse hint query), export chart + `.rl` store. The 20-pt usefulness story.
 - [ ] Daily seeded wedding + progress map (localStorage — `tft-progress` already exists, so a map is cheap) + gossip column.
 - [x] **Planner's notes show the unmet half too — DONE (Dec 9)**. Every rule gained an `openStatement`/`openCaption` (the unmet half of the same constraint); red, dashed notes lead the panel, green ones follow. The two halves partition each rule's satisfiable set (asserted per rule), and the open half never enters the score. 104 browser.

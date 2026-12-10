@@ -54,6 +54,14 @@ MATCH (a:Table)-[:NEAR]->(b:Table)
 RETURN a.id AS a, b.id AS b
 ORDER BY a, b`;
 
+/** Neighbouring chairs, each undirected pair once. The hint's mirror needs
+ * this to evaluate `good-company` (friends side by side). */
+export const NEXT_TO_EDGES = `
+MATCH (a:Seat)-[:NEXT_TO]-(b:Seat)
+WHERE a.id < b.id
+RETURN a.id AS a, b.id AS b
+ORDER BY a, b`;
+
 /**
  * Move a guest to a seat, atomically, in ONE statement (verified in
  * spike/probe-swap.mjs). Handles: lobby->empty, seated->empty, seated<->seated
@@ -77,6 +85,29 @@ CREATE (o)-[:SITS_IN]->(old)`;
 
 /** Unseat a guest (Return to lobby / bump). */
 export const UNSEAT = `MATCH (g:Guest {id: $guest})-[r:SITS_IN]->() DELETE r`;
+
+/**
+ * The hint's evidence for the query drawer (GAMEPLAN bet 2). Given the two
+ * guests the hint proposes to swap, return every SCORING RULE match that
+ * involves either of them right now — the rows the swap will change. This is
+ * the engine confirming, in its own language, what the hint is talking about.
+ *
+ * The ranking itself is done in TS over every possible swap (see ui/hint.ts):
+ * a Cypher candidate query was tried and measured slower than simply scoring
+ * all 780 showpiece swaps in TS (140 ms vs 30 ms, same winner), so it was
+ * removed. Read-only.
+ */
+export const HINT_EVIDENCE = `
+MATCH (a:Guest)-[r:FRIENDS_WITH|FAMILY_OF|PARTNER_OF|FEUDS_WITH|EX_OF]-(b:Guest)
+WHERE a.id < b.id AND (a.id IN [$x, $y] OR b.id IN [$x, $y])
+// Undirected kinds are stored once but match both ways; keep one row per pair.
+WITH a, b, type(r) AS kind
+MATCH (a)-[:SITS_IN]->(:Seat)-[:AT]->(ta:Table)
+MATCH (b)-[:SITS_IN]->(:Seat)-[:AT]->(tb:Table)
+RETURN a.id AS a, b.id AS b, kind,
+       ta.id = tb.id AS sameTable,
+       EXISTS { MATCH (a)-[:SITS_IN]->(sa:Seat)-[:NEXT_TO]-(sb:Seat)<-[:SITS_IN]-(b) } AS adjacent
+ORDER BY kind, a.id, b.id`;
 
 /** Verify the seed applied cleanly (node counts). */
 export const VERIFY_SEED_UI = `MATCH (n) RETURN labels(n)[0] AS label, count(n) AS n ORDER BY label`;

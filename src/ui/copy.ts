@@ -142,6 +142,63 @@ export const MODES = {
   burn: { name: 'Let It Burn', goal: (n: number) => `Goal: at least ${n} drama.`, blurb: 'Seat for more drama. Give tomorrow’s column something to print.' },
 } as const;
 
+// --- Hint ("Who should swap?") -----------------------------------------------
+// The hint ranks by SEATING SCORE only. It never promises less reception
+// drama: the cascade is not evaluated. The copy must not imply otherwise.
+export const HINT = {
+  ask: 'Who should swap?',
+  asking: 'Consulting the seating chart…',
+  /** "Ada and Cleo should swap seats." */
+  propose: (x: string, y: string) => `${x} and ${y} should trade seats.`,
+  /** Join clauses as one sentence: "a", "a and b", "a, b and c". */
+  list: (clauses: string[]) => (clauses.length <= 1 ? clauses.join('')
+    : clauses.length === 2 ? `${clauses[0]} and ${clauses[1]}`
+    : `${clauses.slice(0, -1).join(', ')} and ${clauses[clauses.length - 1]}`),
+  /** One clause per thing the swap does for the current goal:
+   *  "It reunites partners Cleo and Fred and keeps feuding Ada and Cleo apart." */
+  gains: (clauses: string[]) => (clauses.length ? `It ${HINT.list(clauses)}.` : ''),
+  /** A trade the player should know about: "It does sit Bea with her ex." */
+  tradeoff: (clauses: string[]) => (clauses.length ? `It does ${HINT.list(clauses)}.` : ''),
+  /** What the swap does for the goal, in "Let It Burn": what it BREAKS.
+   *  "It seats exes Bea and Dan together and splits partners Cleo and Fred." */
+  breaks: (clauses: string[]) => (clauses.length ? `It ${HINT.list(clauses)}.` : ''),
+  /** How many more things the swap changes than the card spells out. */
+  more: (n: number) => (n > 0 ? ` (and ${n} more)` : ''),
+  /** How to apply it: the hint never moves anyone itself. */
+  apply: (x: string, y: string) => `Drag ${x} onto ${y}’s seat, or tap each one.`,
+  /** Where to see the engine's own account: the drawer below the board. */
+  proof: 'The Cypher is under “Behind the chart”.',
+  /** Honest dead end: no single swap improves the score. Not an error. */
+  stuckCalm: 'No single swap helps. Every trade would break as much as it mends. Try moving two guests.',
+  stuckBurn: 'No single swap makes it worse. The room is already as awkward as one trade can make it. Try moving two guests.',
+  dismiss: 'Never mind',
+  // The wording of each thing a swap can change. Each takes the guest NAMES.
+  clauses: {
+    'friends-together': (a: string, b: string) => `seats friends ${a} and ${b} together`,
+    'family-together': (a: string, b: string) => `seats family ${a} and ${b} together`,
+    'partners-together': (a: string, b: string) => `reunites partners ${a} and ${b}`,
+    'has-company': (a: string) => `gives ${a} some company`,
+    'feud-apart': (a: string, b: string) => `keeps feuding ${a} and ${b} apart`,
+    'ex-apart': (a: string, b: string) => `keeps exes ${a} and ${b} apart`,
+    'good-company': (a: string, b: string) => `puts friends ${a} and ${b} side by side`,
+  },
+  /** The same changes, phrased as the cost when they are LOST. */
+  losses: {
+    'friends-together': (a: string, b: string) => `parts friends ${a} and ${b}`,
+    'family-together': (a: string, b: string) => `parts family ${a} and ${b}`,
+    'partners-together': (a: string, b: string) => `splits partners ${a} and ${b}`,
+    'has-company': (a: string) => `leaves ${a} without company`,
+    'feud-apart': (a: string, b: string) => `seats feuding ${a} and ${b} together`,
+    'ex-apart': (a: string, b: string) => `seats exes ${a} and ${b} together`,
+    'good-company': (a: string, b: string) => `puts a chair between friends ${a} and ${b}`,
+  },
+  /** Results screen. Shown only when a hint was used. */
+  used: 'Hint used',
+  /** The query drawer's entry. */
+  drawerTitle: 'The last hint',
+  drawerIntro: 'The hint ranks every possible swap of two guests by the seating score, using the same rules as the chart. This is the engine confirming, in Cypher, the relationships the proposed swap touches.',
+} as const;
+
 // --- Status / empty / error states ----------------------------------------
 export const STATUS = {
   seating: (name: string) => `Seating ${name}. Choose a seat.`,

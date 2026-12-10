@@ -72,6 +72,11 @@
 
         <section class="panel side-panel" aria-label="Planner's notes">
           <h2 id="notes-heading">Planner's notes</h2>
+          <!-- The hint: suggests a swap, never applies it. -->
+          <div class="hint-box" id="hint-box">
+            <button id="hint-btn" class="btn small hint-btn" type="button">Who should swap?</button>
+            <div id="hint-card" class="hint-card" hidden aria-live="polite"></div>
+          </div>
           <div id="sparks" class="sparks"></div>
           <div class="legend" id="ribbon-legend">
             <h3>Read the ribbons</h3>
@@ -90,6 +95,13 @@
         <details id="queries-drawer">
           <summary id="queries-summary">Behind the chart · Cypher &amp; timings</summary>
           <p class="intro" id="queries-intro">The Cypher queries Relate runs for this seating chart. The seating chart and its social history are one graph. Powered by Relate.</p>
+          <!-- Filled in when a hint is asked for; separate from #queries, which is built once. -->
+          <details id="hint-query" class="hint-query" hidden>
+            <summary id="hint-query-summary">The last hint</summary>
+            <p class="intro" id="hint-query-intro"></p>
+            <pre id="hint-query-statement"></pre>
+            <pre id="hint-query-rows"></pre>
+          </details>
           <div id="queries"></div>
         </details>
       </section>

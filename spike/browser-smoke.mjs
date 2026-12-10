@@ -290,6 +290,62 @@ try {
   await page.waitForFunction(() => document.querySelectorAll('g.seat[data-seat-id]').length === 8, { timeout: 15000 });
   await page.waitForTimeout(200);
 
+  // ---- Hint: "Who should swap?" (GAMEPLAN bet 2) ---------------------------
+  // On the pristine tutorial seating the optimal calm swap is Cleo (g3) <-> Eve
+  // (g5): it reunites the partners and separates the feud in one move.
+  const hintBtn = page.locator('#hint-btn');
+  const hintCard = page.locator('#hint-card');
+  log(await hintBtn.isVisible() && await hintCard.isHidden(), 'hint button shows during seating and the card starts hidden');
+  await hintBtn.click();
+  await page.waitForSelector('#hint-card:not([hidden])', { timeout: 5000 });
+  const hintText = (await hintCard.innerText()) ?? '';
+  const hintGuests = await hintCard.locator('.hint-guest').evaluateAll((els) => els.map((e) => e.dataset.guest).sort());
+  log(JSON.stringify(hintGuests) === JSON.stringify(['g3', 'g5']), 'hint proposes the optimal calm swap (Cleo and Eve)', hintText.replace(/\n/g, ' | '));
+  log(/should trade seats/.test(hintText) && /reunites partners Cleo and Fred/.test(hintText) && /keeps feuding Ada and Cleo apart/.test(hintText),
+    'hint explains what the swap mends, in the planner voice');
+  log(!/drama/i.test(hintText), 'hint never promises less reception drama');
+  // The hint is suggest-only: nothing moved.
+  log(await page.locator('.guest-token[data-guest-id="g3"][data-seat-id="s2"]').count() === 1,
+    'hint suggests only — nobody has moved');
+  // Clicking a suggested name selects that guest on the board.
+  await hintCard.locator('.hint-guest').first().click();
+  log(await page.locator('.guest-token[data-guest-id="g3"].selected').count() === 1 &&
+    /Seating Cleo/.test((await page.locator('#selection-hint').textContent()) ?? ''),
+    'clicking a suggested name selects that guest');
+  // The query drawer shows the engine's own account of the proposed pair.
+  await page.waitForFunction(() => (document.getElementById('hint-query-rows')?.textContent ?? '').includes('FEUDS_WITH'), { timeout: 5000 });
+  // Reachable, not necessarily in the viewport: asking for a hint must not scroll
+  // the player away from the board, but the engine room must be open so the proof
+  // can be inspected.
+  const drawerOpen = await page.evaluate(() => document.getElementById('queries-drawer')?.open === true && document.getElementById('hint-query')?.open === true);
+  log(drawerOpen && /PARTNER_OF/.test((await page.locator('#hint-query-rows').textContent()) ?? '') &&
+    /Behind the chart/.test(hintText),
+    'query drawer is opened with the Cypher evidence, and the card points to it');
+  // Apply it with a real click on the other guest's token: the swap happens and the hint retires.
+  await page.locator('.guest-token[data-guest-id="g5"] .token-hit').click();
+  await page.waitForSelector('.guest-token[data-guest-id="g3"][data-seat-id="s7"]', { timeout: 5000 });
+  log(await page.locator('.guest-token[data-guest-id="g5"][data-seat-id="s2"]').count() === 1 && await hintCard.isHidden(),
+    'applying the suggested swap moves both guests and clears the hint');
+  // Let It Burn: the hint now works against the score and says what it breaks.
+  await page.click('#mode-toggle');
+  await hintBtn.click();
+  await page.waitForSelector('#hint-card:not([hidden])', { timeout: 5000 });
+  const burnText = (await hintCard.innerText()) ?? '';
+  log(/No single swap/.test(burnText) || /It (parts|splits|seats|leaves|puts a chair)/.test(burnText),
+    'burn-mode hint leads with what the swap breaks (or admits a dead end)', burnText.replace(/\n/g, ' | '));
+  // "Never mind" retires the card without moving anyone.
+  await hintCard.getByRole('button', { name: 'Never mind' }).click();
+  log(await hintCard.isHidden() && await page.locator('.guest-token.seated').count() === 8,
+    '"Never mind" dismisses the hint without moving anyone');
+  // Back to calm and the pristine seating for the cascade below (a level switch
+  // also resets "hint used", so the cascade's results are a clean run).
+  await page.click('#mode-toggle');
+  await page.selectOption('#level-select', 'mid');
+  await page.waitForFunction(() => document.querySelectorAll('g.seat[data-seat-id]').length === 16, { timeout: 15000 });
+  await page.selectOption('#level-select', 'tutorial');
+  await page.waitForFunction(() => document.querySelectorAll('g.seat[data-seat-id]').length === 8, { timeout: 15000 });
+  await page.waitForTimeout(200);
+
   // Mark a seat node to verify stable DOM identity ACROSS cascade beats.
   await page.evaluate(() => {
     const s = document.querySelector('g.seat[data-seat-id="s1"]');

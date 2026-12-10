@@ -13,7 +13,7 @@ import type { Wedding } from '../schema.js';
 import { scoreFromRuleRows, SCORING_RULES, caption, openCaption } from '../rules.js';
 import {
   SEATED_GUESTS, ALL_GUESTS, SOCIAL_EDGES, TABLES, SEATS,
-  NEAR_EDGES, SCORE_UNION, OPEN_NOTES, MOVE_OR_SWAP,
+  NEAR_EDGES, NEXT_TO_EDGES, SCORE_UNION, OPEN_NOTES, MOVE_OR_SWAP, HINT_EVIDENCE,
 } from './queries.js';
 import { seedStatements } from '../db/seed.js';
 import {
@@ -21,6 +21,7 @@ import {
   type Incident,
 } from './cascade.js';
 import { goalFor, starsFor, type GoalMode } from './goals.js';
+import { bestSwap, type HintWorld, type HintMode, type SwapEffect } from './hint.js';
 
 export type Phase = 'seating' | 'reception' | 'results';
 
@@ -50,6 +51,18 @@ export interface ReceptionView {
   dramaTotal: number;
 }
 
+/** The last hint the player asked for. `stuck` is a real answer ("no single
+ * swap helps"), not a failure. Cleared by any move, level change or mode switch. */
+export interface HintView {
+  mode: HintMode;
+  /** The proposed swap when one helps; null when stuck. */
+  swap: { x: string; y: string } | null;
+  effect: SwapEffect | null;
+  stuck: boolean;
+  /** True once a hint has been asked for on this level, for the results screen. */
+  used: boolean;
+}
+
 export interface ViewSnapshot {
   level: Wedding;
   /** Room geometry, built ONCE per level (stable DOM nodes). */
@@ -57,6 +70,8 @@ export interface ViewSnapshot {
     tables: { id: string; name: string; x: number; y: number }[];
     seats: { id: string; table: string; idx: number }[];
     near: { a: string; b: string }[];
+    /** Neighbouring chairs, each undirected pair once. */
+    nextTo: { a: string; b: string }[];
   };
   /** Per-render data (patched into the stable room). */
   seated: { guest: string; name: string; seat: string }[];
@@ -71,6 +86,7 @@ export interface ViewSnapshot {
   /** Live drama so far: 0 while seating, the running total during the reception. */
   dramaSoFar: number;
   goal: GoalView;
+  hint: HintView;
   reception: ReceptionView;
   error: string | null;
   busy: boolean;
@@ -111,13 +127,14 @@ export class GameController {
     this.listener = listener;
     this.view = {
       level,
-      room: { tables: [], seats: [], near: [] },
+      room: { tables: [], seats: [], near: [], nextTo: [] },
       seated: [], guests: [], social: [],
       score: { total: 0, lines: [] }, sparks: [], openNotes: [],
       ruleQueries: SCORING_RULES.map((r) => ({ label: r.label, statement: r.statement, weight: r.weight })),
       reception: emptyReception(),
       dramaSoFar: 0,
       goal: { mode: 'calm', target: 0, met: false, stars: 0, scale: 1 },
+      hint: { mode: 'calm', swap: null, effect: null, stuck: false, used: false },
       error: null, busy: false,
     };
     this.view.goal = this.computeGoal();
@@ -142,6 +159,7 @@ export class GameController {
     if (mode === this.mode) return;
     this.mode = mode;
     this.view.goal = this.computeGoal();
+    this.view.hint = { ...this.view.hint, mode, swap: null, effect: null, stuck: false };
     this.emit();
   }
 
@@ -167,6 +185,7 @@ export class GameController {
       this.finished = false;
       this.view.reception = emptyReception();
       this.view.dramaSoFar = 0;
+      this.view.hint = { ...this.view.hint, swap: null, effect: null, stuck: false, used: false };
       this.view.busy = true;
       this.view.error = null;
       this.emit();
@@ -177,10 +196,11 @@ export class GameController {
         if (myRev !== this.revision) return;
         this.level = level;
         this.view.level = level;
-        const [tables, seats, near] = await Promise.all([
+        const [tables, seats, near, nextTo] = await Promise.all([
           this.engine.run(TABLES),
           this.engine.run(SEATS),
           this.engine.run(NEAR_EDGES),
+          this.engine.run(NEXT_TO_EDGES),
         ]);
         if (myRev !== this.revision) return;
         this.view.room = {
@@ -192,6 +212,7 @@ export class GameController {
             id: String(r['seat']), table: String(r['table']), idx: Number(r['idx'] ?? 0),
           })),
           near: near.rows.map((r) => ({ a: String(r['a']), b: String(r['b']) })),
+          nextTo: nextTo.rows.map((r) => ({ a: String(r['a']), b: String(r['b']) })),
         };
         await this.refresh(myRev);
       } catch (e) {
@@ -280,6 +301,7 @@ export class GameController {
         const res = await this.engine.run(MOVE_OR_SWAP, { guest, seat });
         if (myRev !== this.revision) return;
         if (res.error) throw new Error(res.error);
+        this.view.hint = { ...this.view.hint, swap: null, effect: null, stuck: false };
         await this.refresh(myRev);
       } catch (e) {
         if (myRev === this.revision) {
@@ -301,6 +323,94 @@ export class GameController {
   hoverSeat(seat: string | null): void {
     if (this.ui.hoverSeat === seat) return;
     this.ui.hoverSeat = seat;
+    this.emit();
+  }
+
+  // -------------------------------------------------------------------------
+  // Hint ("Who should swap?")
+  // -------------------------------------------------------------------------
+
+  /** The mirror's view of the level: geometry from the room and the social
+   * graph from the last refresh. Disposable; never kept. */
+  private hintWorld(): HintWorld {
+    const seatTable = new Map<string, string>();
+    for (const s of this.view.room.seats) seatTable.set(s.id, s.table);
+    const nextTo = new Map<string, Set<string>>();
+    const add = (x: string, y: string) => {
+      let set = nextTo.get(x);
+      if (!set) { set = new Set(); nextTo.set(x, set); }
+      set.add(y);
+    };
+    for (const p of this.view.room.nextTo) { add(p.a, p.b); add(p.b, p.a); }
+    return {
+      guests: this.view.guests.map((g) => g.guest),
+      edges: this.view.social,
+      geometry: { seatTable, nextTo },
+    };
+  }
+
+  /**
+   * Rank every swap of two seated guests for the current goal and propose the
+   * best one. SUGGEST ONLY: this never writes to the graph. Enqueued so it runs
+   * after any pending move and is discarded if the player moves meanwhile (the
+   * revision token). No hints during the reception, when seating is frozen.
+   */
+  askHint(): Promise<void> {
+    return this.enqueue(async () => {
+      if (this.view.reception.phase !== 'seating') return;
+      const myRev = ++this.revision;
+      const mode: HintMode = this.mode;
+      // The seating the hint will describe: the one on screen right now.
+      const seating = new Map<string, string>();
+      for (const s of this.view.seated) seating.set(s.guest, s.seat);
+      this.view.hint = { mode, swap: null, effect: null, stuck: false, used: true };
+      this.view.busy = true;
+      this.emit();
+      try {
+        const pick = bestSwap(this.hintWorld(), seating, mode);
+        if (myRev !== this.revision) return; // the player moved: the hint is stale
+        this.view.hint = pick
+          ? { mode, swap: { x: pick.effect.x, y: pick.effect.y }, effect: pick.effect, stuck: false, used: true }
+          : { mode, swap: null, effect: null, stuck: true, used: true };
+        this.view.error = null;
+        this.view.busy = false;
+        this.emit();
+      } catch (e) {
+        if (myRev === this.revision) {
+          this.view.error = (e as Error).message;
+          this.view.busy = false;
+          this.emit();
+        }
+      }
+    });
+  }
+
+  /**
+   * The engine's own account of a proposed swap, for the query drawer: every
+   * relationship the two guests are part of, and whether each pair currently
+   * shares a table or a chair's width. Read-only. Enqueued so it never races a
+   * move. It describes the pair as seated NOW, so it is only meaningful while
+   * the hint that named them is still on screen.
+   */
+  hintEvidence(x: string, y: string): Promise<{ a: string; b: string; kind: string; sameTable: boolean; adjacent: boolean }[]> {
+    // The queue is typed to Promise<void> (it serialises side effects), so the
+    // result travels through this closure instead of widening the queue's type.
+    let out: { a: string; b: string; kind: string; sameTable: boolean; adjacent: boolean }[] = [];
+    const done = this.enqueue(async () => {
+      const env = await this.engine.run(HINT_EVIDENCE, { x, y });
+      if (env.error) throw new Error(env.error);
+      out = env.rows.map((r) => ({
+        a: String(r['a']), b: String(r['b']), kind: String(r['kind']),
+        sameTable: r['sameTable'] === true, adjacent: r['adjacent'] === true,
+      }));
+    });
+    return done.then(() => out);
+  }
+
+  /** Dismiss the current hint without moving anyone. */
+  clearHint(): void {
+    if (!this.view.hint.swap && !this.view.hint.stuck) return;
+    this.view.hint = { ...this.view.hint, swap: null, effect: null, stuck: false };
     this.emit();
   }
 

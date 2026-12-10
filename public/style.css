@@ -539,7 +539,7 @@ main { max-width: 1640px; margin: 0 auto; padding: 1rem 1.25rem 2.5rem; }
 .btn.primary:active { transform: translateY(4px); box-shadow: 0 1px 0 var(--accent-deep), 0 1px 0 3px var(--outline); }
 .btn.small { font-size: .8rem; padding: .25rem .7rem; box-shadow: 0 3px 0 var(--outline); }
 .reception-controls { display: flex; flex-wrap: wrap; gap: .5rem; }
-.reception-controls[hidden], #why-panel[hidden], #results[hidden] { display: none; }
+.reception-controls[hidden], #why-panel[hidden], #results[hidden], #hint-card[hidden], #hint-btn[hidden], #hint-query[hidden] { display: none; }
 
 .beat { margin-top: .8rem; min-height: 3.6rem; }
 .beat-hint { color: var(--muted); font-size: 1rem; font-family: var(--hand); font-weight: 700; }
@@ -604,6 +604,38 @@ main { max-width: 1640px; margin: 0 auto; padding: 1rem 1.25rem 2.5rem; }
 .sparks .empty { color: var(--muted); font-size: .9rem; font-family: var(--hand); font-weight: 700; }
 .score-line { font-size: .9rem; font-weight: 800; display: flex; justify-content: space-between; padding: .3rem 0; border-top: 3px dotted var(--outline); margin-top: .3rem; }
 .score-line strong { font-variant-numeric: tabular-nums; }
+
+/* ---- Hint: "Who should swap?" — advice, not a verdict ----
+   Sky-blue (the selection colour) because it is information the player acts on,
+   never red (a problem) or green (a done deal). The suggestion never rests on
+   colour alone: it has its own heading and a left rule. */
+.hint-box { display: flex; flex-direction: column; gap: .45rem; margin-bottom: .6rem; }
+.hint-btn { align-self: flex-start; }
+.hint-btn[aria-busy="true"] { opacity: .6; cursor: progress; }
+.hint-card {
+  font-size: .9rem; padding: .5rem .7rem .55rem; border-radius: 12px;
+  border: 2.5px solid var(--outline); border-left: 7px solid var(--sky);
+  background: var(--sky-soft); font-family: var(--round); font-weight: 700;
+  display: flex; flex-direction: column; gap: .3rem;
+}
+.hint-card .hint-lead { font-size: .95rem; font-weight: 800; }
+.hint-card .hint-why { font-family: var(--hand); font-weight: 700; color: var(--ink); }
+.hint-card .hint-cost { font-family: var(--hand); font-weight: 700; color: var(--drama-ink); }
+.hint-card .hint-how { font-size: .82rem; color: var(--muted); font-family: var(--hand); font-weight: 700; }
+.hint-card .hint-dismiss { align-self: flex-start; font-size: .78rem; padding: .15rem .6rem; }
+/* A suggested guest is a button: it selects that guest on the board. */
+.hint-guest {
+  font: inherit; font-weight: 800; color: var(--ink); background: var(--panel);
+  border: 2px solid var(--outline); border-radius: 99px; padding: 0 .45rem; cursor: pointer;
+  box-shadow: 0 2px 0 var(--outline); transition: transform .08s, box-shadow .08s;
+}
+.hint-guest:hover { background: var(--gold-light); }
+.hint-guest:active { transform: translateY(2px); box-shadow: none; }
+.hint-guest:focus-visible { outline: 3px solid var(--sky); outline-offset: 2px; }
+.hint-card.stuck { border-left-color: var(--gold); background: var(--panel-deep); }
+.hint-query { margin: .3rem 0 .6rem; border-left: 5px solid var(--sky); padding-left: .6rem; }
+.hint-query pre { white-space: pre-wrap; }
+.results .hint-used { font-family: var(--hand); font-weight: 700; font-size: .9rem; color: var(--muted); margin-top: .4rem; }
 
 /* ---- Query drawer: "Behind the chart", full width below reception ---- */
 .engine-room { margin-top: 1rem; }

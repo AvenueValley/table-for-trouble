@@ -20,9 +20,11 @@ import { signedScore } from './rules.js';
 import type { ReceptionView } from './ui/controller.js';
 import {
   TITLE, SUBTITLE, HELP, ENGINE_LINE, LABELS, CONTROLS, STATUS,
-  SCORE_LABEL, DRAMA_LABEL, RESULTS, MODES, TRAITS,
+  SCORE_LABEL, DRAMA_LABEL, RESULTS, MODES, TRAITS, HINT,
   RIBBON_ORDER, relationshipLabel, TRAIT_ORDER, traitName,
 } from './ui/copy.js';
+import { HINT_EVIDENCE } from './ui/queries.js';
+import type { HintView } from './ui/controller.js';
 
 // Canonical level list shared with the .rl store builder (src/levels.ts).
 const LEVELS = LEVEL_DEFS;
@@ -69,6 +71,14 @@ const meterNum = $('meter-num');
 const hudStars = $('hud-stars');
 const modeToggle = $<HTMLButtonElement>('mode-toggle');
 const ribbonToggle = $<HTMLButtonElement>('ribbon-toggle');
+// Hint
+const hintBtn = $<HTMLButtonElement>('hint-btn');
+const hintCard = $('hint-card');
+const hintQuery = $<HTMLDetailsElement>('hint-query');
+const hintQuerySummary = $('hint-query-summary');
+const hintQueryIntro = $('hint-query-intro');
+const hintQueryStatement = $<HTMLPreElement>('hint-query-statement');
+const hintQueryRows = $<HTMLPreElement>('hint-query-rows');
 const soundToggle = $<HTMLButtonElement>('sound-toggle');
 const confettiCanvas = $<HTMLCanvasElement>('confetti');
 const sound = new Sound();
@@ -86,6 +96,8 @@ const justMoved = new Set<string>();
 /** Best star count per level+mode, from localStorage (session metadata, not game state). */
 const progress = loadProgress();
 let lastScore: number | null = null;
+/** The suggestion the drawer last asked the engine about (pair + seating). */
+let lastHintKey = '';
 
 /** Play a sound a moment later (the effects are synthesised, so timing is free). */
 function later(name: Sfx, ms: number): void {
@@ -137,6 +149,7 @@ function render(view: ViewSnapshot, ui: EphemeralState): void {
   patchReception(nodes, view.reception.active);
   nodes.svg.classList.toggle('dense', view.guests.length > 20 && ui.ribbons === 'all' && ui.selectedGuest === null);
   renderScore(view);
+  renderHint(view);
   renderHud(view, ui);
   renderQueries(view);
   renderReception(view);
@@ -262,6 +275,134 @@ function renderScore(view: ViewSnapshot): void {
 }
 
 /** The game HUD: drama meter against the goal, star slots, mode toggle. */
+/** Turn a rule change into the planner's wording, using guest NAMES. */
+function hintClause(kind: 'gains' | 'losses', m: { rule: string; a: string; b: string }): string | null {
+  const table = kind === 'gains' ? HINT.clauses : HINT.losses;
+  const fn = (table as Record<string, (a: string, b?: string) => string>)[m.rule];
+  if (!fn) return null;
+  const an = nameOf.get(m.a) ?? m.a;
+  const bn = m.b ? (nameOf.get(m.b) ?? m.b) : '';
+  return m.b ? fn(an, bn) : fn(an);
+}
+
+/** A tappable guest name: clicking it selects the guest on the board. */
+function hintGuestButton(guest: string): HTMLButtonElement {
+  const b = document.createElement('button');
+  b.type = 'button';
+  b.className = 'hint-guest';
+  b.dataset.guest = guest;
+  b.textContent = nameOf.get(guest) ?? guest;
+  b.setAttribute('aria-label', `Select ${nameOf.get(guest) ?? guest}`);
+  return b;
+}
+
+/**
+ * The hint card. Suggest only: nothing here moves a guest. The card explains
+ * what the swap mends, what (if anything) it breaks, and how to apply it, and
+ * never promises less reception drama (the hint ranks by seating score only).
+ */
+function renderHint(view: ViewSnapshot): void {
+  const h: HintView = view.hint;
+  const seating = view.reception.phase === 'seating';
+  hintBtn.hidden = !seating;
+  hintBtn.disabled = view.busy || seating === false;
+  hintBtn.setAttribute('aria-busy', view.busy ? 'true' : 'false');
+  hintBtn.textContent = view.busy ? HINT.asking : HINT.ask;
+
+  hintCard.hidden = !(h.swap || h.stuck);
+  hintCard.className = `hint-card${h.stuck ? ' stuck' : ''}`;
+  if (!h.swap && !h.stuck) return;
+  hintCard.textContent = '';
+
+  if (h.stuck) {
+    const p = document.createElement('p');
+    p.className = 'hint-why';
+    p.textContent = h.mode === 'calm' ? HINT.stuckCalm : HINT.stuckBurn;
+    hintCard.appendChild(p);
+    hintCard.appendChild(hintDismissButton());
+    return;
+  }
+
+  const x = h.swap!.x, y = h.swap!.y, e = h.effect!;
+  const xn = nameOf.get(x) ?? x, yn = nameOf.get(y) ?? y;
+  // Ask the engine about this pair once per suggestion, not on every re-render.
+  const key = `${x}|${y}|${view.seated.map((s) => s.seat).join(',')}`;
+  if (lastHintKey !== key) {
+    lastHintKey = key;
+    void showHintQuery(x, y);
+  }
+  // Lead: "Ada and Cleo should trade seats."
+  const lead = document.createElement('p');
+  lead.className = 'hint-lead';
+  lead.append(hintGuestButton(x), ' and ', hintGuestButton(y), ' should trade seats.');
+  hintCard.appendChild(lead);
+
+  // What it mends (calm) or breaks (burn — the comedy goal counts down).
+  // Spell out at most three changes per sentence; a longer list reads as a
+  // Spell out at most three changes per sentence; a longer list reads as a
+  // run-on, so the rest are counted at the end.
+  const MAX = 3;
+  const shown = (xs: string[]): { items: string[]; extra: number } =>
+    ({ items: xs.slice(0, MAX), extra: Math.max(0, xs.length - MAX) });
+  const gains = e.gained.map((m) => hintClause('gains', m)).filter((s): s is string => s !== null);
+  const losses = e.lost.map((m) => hintClause('losses', m)).filter((s): s is string => s !== null);
+  // Each mode leads with what the swap does for ITS goal. Calm mends; burn breaks.
+  // The other list is the trade-off the player should know about.
+  const burn = h.mode === 'burn';
+  const forGoal = shown(burn ? losses : gains);
+  const tradeOff = shown(burn ? gains : losses);
+  if (forGoal.items.length) {
+    const p = document.createElement('p');
+    p.className = 'hint-why';
+    p.textContent = `${burn ? HINT.breaks(forGoal.items) : HINT.gains(forGoal.items)}${HINT.more(forGoal.extra)}`;
+    hintCard.appendChild(p);
+  }
+  if (tradeOff.items.length) {
+    const p = document.createElement('p');
+    p.className = 'hint-cost';
+    p.textContent = `${HINT.tradeoff(tradeOff.items)}${HINT.more(tradeOff.extra)}`;
+    hintCard.appendChild(p);
+  }
+
+  // How to apply it, and a way out.
+  const how = document.createElement('p');
+  how.className = 'hint-how';
+  how.textContent = `${HINT.apply(xn, yn)} ${HINT.proof}`;
+  hintCard.appendChild(how);
+  hintCard.appendChild(hintDismissButton());
+}
+
+function hintDismissButton(): HTMLButtonElement {
+  const b = document.createElement('button');
+  b.type = 'button';
+  b.className = 'btn small hint-dismiss';
+  b.textContent = HINT.dismiss;
+  b.addEventListener('click', () => { sound.play('pick'); controller.clearHint(); });
+  return b;
+}
+
+/** The drawer's hint entry: the Cypher the hint relies on, and the rows it returned. */
+async function showHintQuery(x: string, y: string): Promise<void> {
+  hintQuery.hidden = false;
+  hintQuery.open = true;
+  hintQueryRows.textContent = '';
+  // The whole engine room is one <details>, so while it is closed this entry
+  // is unreachable. Open it so the reasoning CAN be inspected (the point of
+  // Bet 2), but do not scroll: the player asked about the board, and the card
+  // already explains the swap in words. The card points down to the proof.
+  const room = hintQuery.parentElement?.closest('details') ?? null;
+  if (room) room.open = true;
+  try {
+    // The engine confirms, in its own language, what the proposed swap touches.
+    const rows = await controller.hintEvidence(x, y);
+    hintQueryRows.textContent = rows.length
+      ? rows.map((r) => `${r.a} — ${r.kind} — ${r.b}   same table: ${r.sameTable ? 'yes' : 'no'}   neighbours: ${r.adjacent ? 'yes' : 'no'}`).join('\n')
+      : '(the seating changed before the engine answered)';
+  } catch (e) {
+    hintQueryRows.textContent = (e as Error).message;
+  }
+}
+
 function renderHud(view: ViewSnapshot, ui: EphemeralState): void {
   const g = view.goal;
   const drama = view.dramaSoFar;
@@ -334,6 +475,10 @@ function applyStaticCopy(): void {
   skipBtn.textContent = CONTROLS.skip;
   whyBtn.textContent = CONTROLS.why;
   backBtn.textContent = CONTROLS.back;
+  hintBtn.textContent = HINT.ask;
+  hintQuerySummary.textContent = HINT.drawerTitle;
+  hintQueryIntro.textContent = HINT.drawerIntro;
+  hintQueryStatement.textContent = HINT_EVIDENCE;
   buildLegends();
 }
 
@@ -546,6 +691,13 @@ function renderReception(view: ViewSnapshot): void {
     help.className = 'help';
     help.textContent = RESULTS.help;
     resultsEl.append(masthead, verdict, grid, help);
+    // "Hint used": a note, not a penalty. Shown only when the player asked.
+    if (view.hint.used) {
+      const used = document.createElement('p');
+      used.className = 'hint-used';
+      used.textContent = HINT.used;
+      resultsEl.appendChild(used);
+    }
     if (prevPhase !== 'results') {
       if (g.met) {
         sound.play('win');
@@ -794,6 +946,17 @@ soundToggle.title = sound.enabled ? LABELS.soundOn : LABELS.soundOff;
 modeToggle.addEventListener('click', () => {
   sound.play('pick');
   controller.setMode(controller.getView().goal.mode === 'calm' ? 'burn' : 'calm');
+});
+hintBtn.addEventListener('click', () => {
+  sound.play('pick');
+  void controller.askHint();
+});
+// A suggested guest's name selects that guest on the board.
+hintCard.addEventListener('click', (e) => {
+  const b = (e.target as HTMLElement).closest<HTMLButtonElement>('.hint-guest');
+  if (!b) return;
+  sound.play('pick');
+  controller.selectGuest(b.dataset.guest ?? null);
 });
 ribbonToggle.addEventListener('click', () => {
   controller.setRibbons(controller.getUI().ribbons === 'all' ? 'selected' : 'all');

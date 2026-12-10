@@ -16,7 +16,8 @@ import { roundTableLayout } from '../src/schema.js';
 import { goalFor, starsFor } from '../src/ui/goals.js';
 import { generateWedding, genderCue, FIRST_NAMES } from '../src/gen.js';
 import { portraitMarkup } from '../src/ui/portraits.js';
-import { SCORE_UNION, SEATED_GUESTS, LOBBY_GUESTS, SOCIAL_EDGES, MOVE_OR_SWAP, UNSEAT } from '../src/ui/queries.js';
+import { SCORE_UNION, SEATED_GUESTS, LOBBY_GUESTS, SOCIAL_EDGES, MOVE_OR_SWAP, UNSEAT, HINT_EVIDENCE } from '../src/ui/queries.js';
+import { scoreSeating, scoreTotal, withSwap, bestSwap, effectOfSwap, type HintMatch, type HintWorld } from '../src/ui/hint.js';
 import {
   WAVE0, WAVE1, WAVE2, WAVE3, NORMALIZE_SEQ, CLEAR_CASCADE, TIMELINE,
   WHY_CHAIN as CASCADE_WHY_CHAIN, incidentCaption, type Incident,
@@ -576,6 +577,129 @@ RETURN g.id AS id`).rows.map((r) => String(r['id']));
   const a = portraitMarkup('Ada Ash', 'bride', ['hothead']);
   const b = portraitMarkup('Ada Ash', 'bride', ['hothead']);
   ok('portrait generation is deterministic', a === b);
+}
+
+// --- Hint ("Who should swap?"): the TS mirror must equal the engine -------------
+// The mirror is only safe to trust because this block proves it, per level, on
+// random swaps. If a rule changes without its mirror, this fails.
+{
+  const { db, run } = freshDb();
+  // Small deterministic PRNG so failures are reproducible.
+  let s = 0x2f6e2b1;
+  const rand = (): number => {
+    s = (s + 0x6D2B79F5) >>> 0; let t = s;
+    t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+  const key = (m: HintMatch): string => `${m.rule}|${m.a}|${m.b}`;
+  let totalAgree = 0, totalDisagree = 0;
+  for (const def of LEVEL_DEFS) {
+    const w = def.wedding();
+    run('MATCH (n) DETACH DELETE n');
+    seed(db, w);
+    const seatTable = new Map(run("MATCH (s:Seat)-[:AT]->(t:Table) RETURN s.id AS s, t.id AS t").rows.map((r) => [String(r['s']), String(r['t'])]));
+    const nextTo = new Map<string, Set<string>>();
+    for (const r of run('MATCH (a:Seat)-[:NEXT_TO]-(b:Seat) RETURN a.id AS a, b.id AS b').rows) {
+      const a = String(r['a']), b = String(r['b']);
+      if (!nextTo.has(a)) nextTo.set(a, new Set());
+      nextTo.get(a)!.add(b);
+    }
+    const edges = run('MATCH (a:Guest)-[r]->(b:Guest) RETURN a.id AS a, b.id AS b, type(r) AS kind').rows
+      .map((r) => ({ a: String(r['a']), b: String(r['b']), kind: String(r['kind']) }));
+    const guests = run('MATCH (g:Guest) RETURN g.id AS id').rows.map((r) => String(r['id']));
+    const world: HintWorld = { guests, edges, geometry: { seatTable, nextTo } };
+    const snap = (): Map<string, string> => new Map(run('MATCH (g:Guest)-[:SITS_IN]->(s:Seat) RETURN g.id AS g, s.id AS s').rows.map((r) => [String(r['g']), String(r['s'])]));
+    const engineKeys = (): string[] => run(SCORE_UNION).rows.map((r) => `${String(r['rule'])}|${String(r['a'])}|${String(r['b'])}`).sort();
+
+    // The starting seating must agree before any swap does.
+    const baseMine = scoreSeating(world, snap()).map(key).sort();
+    ok(`${def.id}: hint mirror matches the engine on the starting seating`,
+      JSON.stringify(baseMine) === JSON.stringify(engineKeys()),
+      `mirror ${baseMine.length} vs engine ${engineKeys().length} matches`);
+
+    let agree = 0, disagree = 0; let firstDiff = '';
+    for (let i = 0; i < 60; i++) {
+      const seating = snap();
+      const x = guests[Math.floor(rand() * guests.length)]!;
+      const y = guests[Math.floor(rand() * guests.length)]!;
+      if (x === y) continue;
+      const sx = seating.get(x)!, sy = seating.get(y)!;
+      // Truth: really swap, ask the engine, swap back.
+      run(MOVE_OR_SWAP, { guest: x, seat: sy });
+      const truth = engineKeys();
+      run(MOVE_OR_SWAP, { guest: x, seat: sx });
+      // The mirror on the hypothetical.
+      const mine = scoreSeating(world, withSwap(seating, x, y)).map(key).sort();
+      if (JSON.stringify(mine) === JSON.stringify(truth)) agree++;
+      else { disagree++; if (!firstDiff) firstDiff = `${x}<->${y}: mirror ${mine.length} vs engine ${truth.length}`; }
+    }
+    totalAgree += agree; totalDisagree += disagree;
+    ok(`${def.id}: hint mirror equals the engine on random swaps (${agree} agree, ${disagree} disagree)`,
+      disagree === 0, firstDiff);
+
+    // The ranking: the chosen swap must be at least as good as every other swap,
+    // in both modes, and it must be deterministic.
+    const seating = snap();
+    for (const mode of ['calm', 'burn'] as const) {
+      const pick = bestSwap(world, seating, mode);
+      const again = bestSwap(world, seating, mode);
+      ok(`${def.id}: ${mode} hint is deterministic`, JSON.stringify(pick) === JSON.stringify(again));
+      if (!pick) continue;
+      // Compare against the best achievable by brute force.
+      let bestDelta = mode === 'calm' ? -Infinity : Infinity;
+      for (const x of guests) for (const y of guests) {
+        if (x >= y) continue;
+        const d = scoreTotal(scoreSeating(world, withSwap(seating, x, y))) - scoreTotal(scoreSeating(world, seating));
+        bestDelta = mode === 'calm' ? Math.max(bestDelta, d) : Math.min(bestDelta, d);
+      }
+      ok(`${def.id}: ${mode} hint picks an optimal single swap (delta ${pick.effect.delta})`,
+        pick.effect.delta === bestDelta, `best is ${bestDelta}`);
+      ok(`${def.id}: ${mode} hint improves the score for that mode`,
+        mode === 'calm' ? pick.effect.delta > 0 : pick.effect.delta < 0);
+    }
+    // The effect's gains and losses must account for the delta exactly.
+    const e = effectOfSwap(world, seating, guests[0]!, guests[1]!);
+    const wOf = new Map(SCORING_RULES.map((r) => [r.id, r.weight]));
+    const sum = e.gained.reduce((t, m) => t + (wOf.get(m.rule) ?? 0), 0) - e.lost.reduce((t, m) => t + (wOf.get(m.rule) ?? 0), 0);
+    ok(`${def.id}: a swap's gains minus losses equal its delta`, sum === e.delta, `${sum} vs ${e.delta}`);
+  }
+  ok('hint mirror: every random swap on every level agreed with the engine', totalDisagree === 0, `${totalAgree} agreed`);
+
+  // The stuck case is real, not a failure: an arrangement that is already at a
+  // local optimum for a mode returns null rather than a fake suggestion.
+  {
+    // Tutorial: the starting seating is deliberately bad for calm, hence already
+    // good for burn. No single swap should lower satisfaction further there.
+    run('MATCH (n) DETACH DELETE n');
+    const w = levelById('tutorial');
+    seed(db, w);
+    const seatTable = new Map(run("MATCH (s:Seat)-[:AT]->(t:Table) RETURN s.id AS s, t.id AS t").rows.map((r) => [String(r['s']), String(r['t'])]));
+    const nextTo = new Map<string, Set<string>>();
+    for (const r of run('MATCH (a:Seat)-[:NEXT_TO]-(b:Seat) RETURN a.id AS a, b.id AS b').rows) {
+      const a = String(r['a']), b = String(r['b']);
+      if (!nextTo.has(a)) nextTo.set(a, new Set());
+      nextTo.get(a)!.add(b);
+    }
+    const edges = run('MATCH (a:Guest)-[r]->(b:Guest) RETURN a.id AS a, b.id AS b, type(r) AS kind').rows
+      .map((r) => ({ a: String(r['a']), b: String(r['b']), kind: String(r['kind']) }));
+    const guests = run('MATCH (g:Guest) RETURN g.id AS id').rows.map((r) => String(r['id']));
+    const world: HintWorld = { guests, edges, geometry: { seatTable, nextTo } };
+    const seating = new Map(run('MATCH (g:Guest)-[:SITS_IN]->(s:Seat) RETURN g.id AS g, s.id AS s').rows.map((r) => [String(r['g']), String(r['s'])]));
+    const stuck = bestSwap(world, seating, 'burn');
+    ok('hint: a local optimum reports stuck (null) instead of a fake suggestion', stuck === null,
+      stuck ? `expected null, got ${stuck.effect.x}<->${stuck.effect.y}` : '');
+  }
+
+  // The evidence query (the drawer's Cypher) runs and returns the touched relationships.
+  {
+    run('MATCH (n) DETACH DELETE n');
+    const w = levelById('tutorial');
+    seed(db, w);
+    const ev = run(HINT_EVIDENCE, { x: 'g1', y: 'g2' });
+    ok('hint evidence query runs without error', ev.error === null, ev.error ?? '');
+    const involved = new Set(ev.rows.map((r) => `${String(r['a'])}|${String(r['b'])}|${String(r['kind'])}`));
+    ok('hint evidence names the feuding pair for Ada (g1)', [...involved].some((k) => k.startsWith('g1|g3|FEUDS_WITH') || k.startsWith('g3|g1|FEUDS_WITH')), [...involved].join('; '));
+  }
 }
 
 console.log(results.join('\n'));
