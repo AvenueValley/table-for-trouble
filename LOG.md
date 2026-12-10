@@ -3,12 +3,18 @@
 Tracks completed work, decisions, concerns/open questions, and the TODO list.
 Evolving document; the design doc (`DESIGN.md`) is the spec, this is the ledger.
 
-> **HANDOFF (Dec 9):** the user is continuing with another agent. Read
-> `AGENTS.md`, then the snapshot and TODO below. At the last verification the
-> regular agent reported `make build`, `make check`, `make lint`, 166/166
-> headless and 105/105 browser checks passing. Submission materials and the
-> hint/planner features remain open. See the "Lobby removal" milestone below
-> for the most recent UI change.
+> **HANDOFF (Dec 10):** the user is continuing with another agent. Read
+> `AGENTS.md`, then the snapshot and TODO below. At the last verification
+> (GLM-5.4, Dec 10, run on the masthead-subtitle change) `make build`,
+> `make check`, `make lint`, 166/166 headless and 105/105 browser checks
+> passed. Submission materials and the hint/planner features remain open.
+> See the "Masthead subtitle" milestone below for the most recent change,
+> and the TODO for the masthead defect found at tablet width.
+>
+> **Earlier handoff (Dec 9)**, kept for the record: the user continued with
+> another agent after the lobby removal. The regular agent then reported
+> `make build`, `make check`, `make lint`, 166/166 headless and 105/105
+> browser checks passing.
 >
 > **Dec 10, ledger repair (`ffd7640`, no code changed):** the commit table had drifted
 > from `git log`. The lobby-removal row named `7391e85`, a dangling twin of
@@ -33,15 +39,19 @@ Evolving document; the design doc (`DESIGN.md`) is the spec, this is the ledger.
   + signedScore), `src/db/` (adapter), `public/` (style.css, index.html, fonts/),
   `spike/browser-smoke.mjs` (105 browser assertions), and
   `tests/run.ts` (166 headless assertions).
+- **Masthead subtitle (Dec 10):** now “A seating-chart game about exes, feuds,
+  and favours.”, chosen to be descriptive for judges. Candidates and the
+  layout measurements are in `CANDIDATES.md` § Subtitle. The smoke runs
+  refreshed the tracked `spike/cascade-screenshot.png` and
+  `spike/ui-screenshot.png`. Earlier subtitle and incident copy are in
+  `513b554`.
 - **Recent UI work after `513b554`:** drag completion/cancellation clears
   selection; Hothead gets a 💢-style SVG icon; gold badges get dark text;
   the selection hint says “Choose a seat”; the reception/status strip moves
   above the board with phase-appropriate focus; first-visit help is an
   illustrated native dialog with `?` reopening it and `tft-help-seen` in
   localStorage. Tests and `spike/shots.mjs` cover/accommodate these changes.
-  The smoke runs refreshed the tracked `spike/cascade-screenshot.png` and
-  `spike/ui-screenshot.png`, included in the handoff commit. The subtitle and
-  incident copy plus `CANDIDATES.md` were committed in `513b554`.
+  The subtitle and incident copy plus `CANDIDATES.md` were committed in `513b554`.
 - **Next, subject to the user's priorities:** playtest the current loop and
   goal thresholds, especially whether cascades are predictable; decide a
   realistic scope for planner mode (Bet 5) and the inspectable Cypher swap hint
@@ -69,6 +79,8 @@ Evolving document; the design doc (`DESIGN.md`) is the spec, this is the ledger.
 
 | Hash | Subject | What |
 | --- | --- | --- |
+| `e86a379` | `docs(copy): add the user's subtitle candidates and measured layout fit` | The user's three descriptive lines + five revisions, all lines measured at three widths. |
+| `65fe37b` | `docs(copy): record twenty subtitle candidates in CANDIDATES.md` | First round of subtitle candidates (GLM-5.4). |
 | `ffd7640` | `docs(log): repair the commit table and stale lobby wording` | Ledger upkeep: dangling `7391e85` → reachable `3e9b7a1`, missing rows restored. |
 | `2f14094` | `docs(log): record lobby-removal commit in ledger` | Ledger upkeep. |
 | `3e9b7a1` | `feat(ui): remove the unused 'Awaiting seats' lobby; give the board the full width` | Lobby removal milestone (see below). 166 headless + 105 browser. *(The ledger first recorded this as `7391e85`, a dangling twin with the same tree; use `3e9b7a1`.)* |
@@ -103,7 +115,7 @@ Evolving document; the design doc (`DESIGN.md`) is the spec, this is the ledger.
 - **Selection hint:** says “Choose a seat” rather than “Choose an open seat”; occupied seats can be chosen for a swap. (The lobby was removed on Dec 9, so nothing can be bumped anywhere.)
 - **UI polish:** dragging clears the guest selection on drop or cancel, Hotheads use a hand-drawn SVG anger mark on the board and in the legend, and gold badges and place cards keep dark text in both themes.
 - **Incident copy revised:** the picks from `CANDIDATES.md` and follow-up discussion are in `src/ui/copy.ts`. The same-table wave is now “An Interested Party”; guest traits are Peacemaker, Hothead, and Correspondent. Taking-sides captions no longer guess an ally; the replay shows both trait effects when both apply and shows the Hothead aside when a hothead takes a side. No change to the graph rules or trait enums. Build, type check, lint, 95 headless and 78 browser assertions passed.
-- **Masthead subtitle revised:** “You seat them. They take it personally.” Keeps the player's action up front and makes the guests' reaction the joke. Updated the browser assertion and `VISUAL_REVIEW.md` §0.2. **Still open (Dec 10):** the user is not happy with this line. Twenty replacement candidates, rated and shortlisted, are in `CANDIDATES.md` § Subtitle (GLM-5.4); none is shipped. The user liked “Please be seated. Not there.” best and is drafting a line of their own.
+- **Masthead subtitle revised:** “You seat them. They take it personally.” Keeps the player's action up front and makes the guests' reaction the joke. Updated the browser assertion and `VISUAL_REVIEW.md` §0.2. **Superseded Dec 10** by “A seating-chart game about exes, feuds, and favours.” — see the milestone below.
 - **Score calibration + easy levels DONE (Dec 9):** user's top game-design priorities. Rewrote `SCORING_RULES` as **satisfaction points** (all positive; a rule fires only when a satisfiable constraint is satisfied), so **calm Seating score has a 0 floor and a perfect arrangement = max positive**. Removed the unfair `stranded` penalty (5 of 8 tutorial guests have NO friend/family — an impossible penalty) → replaced by satisfiable-only `has-company`. "Let It Burn" **inverts the sign** (`signedScore`) so the same number counts down from zero. Added **two easy levels** (Garden Party · 10 = seed 30, Small Reception · 12 = seed 36) between tutorial and mid, chosen by a difficulty search with verified reachable zero-drama arrangements. Canonical `LEVEL_DEFS` in `levels.ts` shared by UI + store builder. 92 headless + 78 browser tests green. See the calibration section below.
 - **Visual review DONE (MiniMax M4, Dec 8):** the user invited an external agent (MiniMax M4) with high-level direction to revise the visuals. Result: **"The Toy Reception"** — chunky Sims/Worms/Angry-Birds-inspired game-like identity (sunburst + bunting masthead, fat outlined logo, HUD with score gem/drama meter/stars/Let-It-Burn toggle, toy tablecloths, generated character portraits, satin ribbons with ink under-strokes, +/− note cards, synthesized sound off-by-default, confetti on win). Design record: `VISUAL_REVIEW.md` (supersedes `VISUAL_IDENTITY.md` art direction; voice rules stand); lessons: `HANDOFF_NOTES.md`. **MiniMax ALSO implemented Bet 1/3/4**: unified `CALL {…} UNION ALL` live score derived from `SCORING_RULES`, traits wired into waves (incl. new WAVE3 Grapevine), proximity-based `NEAR`, goals/stars (`goals.ts`). See the review section below. `VISUAL_IDENTITY.md` art direction + `FRONTEND_HANDOFF.md` are now historical.
 - **Front-end/visual review brief:** `FRONTEND_HANDOFF.md` (written Dec 8) — the brief MiniMax answered. Now historical (39 assertions → 74; exact values superseded).
@@ -340,6 +352,23 @@ Reviewed MiniMax M4's 6 commits (`3742d45` `f48a6ab` `7e6ebe1` `122c7f4` `690bce
 
 **Verification:** `make build`, `make check`, `make lint`, 166/166 headless, **105/105 browser** (+1 net), zero console errors. Screenshot confirms the board now dominates the width and "Guest personalities" sits under "Read the ribbons".
 
+### Masthead subtitle (Dec 10)
+
+**User's request:** the user was not happy with “You seat them. They take it personally.” and asked for a brainstorm in the Gwern style: twenty diverse candidates, each critiqued, revised and rated, then a top three.
+
+**Process:**
+1. GLM-5.4 produced twenty candidates with a brief drawn from `VISUAL_REVIEW.md` §0.2 (state the loop), the voice rules, and the pill's size. Recorded in `CANDIDATES.md` § Subtitle.
+2. The user then argued for **descriptive over witty**: “This isn't a game jam!” Judges should understand quickly that this is a game, not an app. They proposed three lines of their own; GLM-5.4 critiqued them and offered five revisions. Recorded in `CANDIDATES.md` § “User — Subtitle”.
+3. Before the pick, all thirteen lines were rendered at 1280, 900 and 420px in headless Chromium. The result reversed the working assumption: length was not the risk. See the open item on the masthead at tablet width.
+
+**Decision:** **“A seating-chart game about exes, feuds, and favours.”** It says it is a game, names the genre, and names three of the seven ribbons in the ribbon key. The user preferred “Keep the peace. Or don't.” on wit and set it aside for clarity.
+
+**Changed:** `src/ui/copy.ts` (`SUBTITLE`), the placeholder text in `public/index.html` (so the source reads right before the app boots), the subtitle assertion in `spike/browser-smoke.mjs`, `VISUAL_REVIEW.md` §0.2, `CANDIDATES.md`.
+
+**Verification (run by GLM-5.4, Dec 10):** `make build`, `make check`, `make lint`, **166/166 headless, 105/105 browser**, zero console errors. The shipped line was then measured as built: one row at 1280px (masthead 135px); two rows at 900px (145px) and 420px (251px), with the logo on one line and the picker and both buttons on one row at every width. `spike/ui-screenshot.png` and `spike/cascade-screenshot.png` were refreshed by the smoke run and show the new subtitle.
+
+**Spelling note:** “favours” is British, matching the ribbon label “Owes a favour”. The rest of the copy mixes “favour” with “favor” (`INCIDENT_COPY.owes`), which predates this change and was left alone.
+
 
 ---
 
@@ -439,8 +468,8 @@ Build order (each step keeps tests green; no 2nd source of truth):
 - [x] **Bet 3: spatial NEAR — DONE (MiniMax)**. `roundTableLayout()` derives NEAR from real proximity (≤1.2×spacing), not a clique; 4 tables → ring, 8 → 12 edges. Engine-tested.
 - [x] **Bet 4: traits in waves + goals/par/stars/win state — DONE (MiniMax)**. Dove/Tempest/Grapevine wired into waves (new WAVE3), evidence stored (`dampened`/`heated`), `goals.ts` with calm/burn goals + 0–3 stars in localStorage, win/lose verdict headline, mode toggle, confetti on win. Engine-tested. Targets are **starting values, not playtested** (HANDOFF_NOTES §1). Tension preview not built.
 - [x] **Score calibration + two easy levels — DONE (Dec 9)**. Satisfaction points (0 floor, perfect = max), `stranded` removed, "Let It Burn" counts down from zero via `signedScore`, canonical `LEVEL_DEFS` with 5 levels. 92 headless + 78 browser tests green. See the calibration milestone above.
-- [ ] **Masthead subtitle** — replace “You seat them. They take it personally.” (user, Dec 10). Candidates in `CANDIDATES.md` § Subtitle; awaiting the user's pick or their own line. Touches `src/ui/copy.ts`, the subtitle assertion in `spike/browser-smoke.mjs`, `VISUAL_REVIEW.md` §0.2 and this ledger.
-- [ ] **Masthead at tablet width (found Dec 10, not fixed).** At 900px the logo wraps to two lines and the `?` button drops onto its own row, making the masthead 183px instead of ~135px. The cause is the masthead's own sizing: a short subtitle box lets the logo column shrink. Any subtitle of roughly 40 characters or fewer shows it, the current one included; 47+ characters hides it. The fix belongs in the masthead CSS (give the logo column a minimum width, or stop the logo from wrapping), not in the choice of subtitle.
+- [x] **Masthead subtitle — DONE (Dec 10)**. Replaced “You seat them. They take it personally.” with “A seating-chart game about exes, feuds, and favours.” The user liked “Keep the peace. Or don't.” more but chose to be descriptive: the judging brief is not a game jam, and judges should see at once that this is a game and what of. The full round (twenty GLM-5.4 candidates + the user's three with revisions) is in `CANDIDATES.md` § Subtitle. See the milestone below.
+- [ ] **Masthead at tablet width (found Dec 10, not fixed).** The masthead's logo column shrinks to fit a short subtitle, so with a short line (roughly 40 characters or fewer, the old one included) the logo wraps to two lines and the `?` button drops onto its own row: 183px tall at 900px instead of 145px. The new subtitle is long enough to hide this, but the cause is still in the CSS. It will come back if the subtitle is ever shortened or translated. Fix in the masthead CSS (a minimum width for the logo column, or `white-space: nowrap` on the logo), not in the choice of subtitle.
 - [ ] **Bet 2: hint as a Cypher query** ("who should swap?"), sharing the score's brain, inspectable in the drawer.
 - [ ] **Bet 5: planner mode** — CSV import, auto-seat (reuse hint query), export chart + `.rl` store. The 20-pt usefulness story.
 - [ ] Daily seeded wedding + progress map (localStorage — `tft-progress` already exists, so a map is cheap) + gossip column.

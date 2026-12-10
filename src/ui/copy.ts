@@ -9,7 +9,7 @@
 // sanctioned comedy-mode name — a metaphor, never shown.
 
 export const TITLE = 'Table for Trouble';
-export const SUBTITLE = 'You seat them. They take it personally.';
+export const SUBTITLE = 'A seating-chart game about exes, feuds, and favours.';
 
 export const HELP = {
   label: 'How to play',

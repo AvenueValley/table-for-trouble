@@ -92,7 +92,7 @@ try {
   // ---- Visual identity (VISUAL_IDENTITY.md) ----
   const mastheadTitle = await page.locator('#game-title').textContent();
   log(mastheadTitle === 'Table for Trouble', 'masthead title', mastheadTitle ?? '');
-  log((await page.locator('#game-subtitle').textContent()) === 'You seat them. They take it personally.', 'game subtitle');
+  log((await page.locator('#game-subtitle').textContent()) === 'A seating-chart game about exes, feuds, and favours.', 'game subtitle');
   // ---- Portraits: every token and beat card shows the same face ----
   log(await page.locator('.guest-token .token-portrait .pt').count() === 8, 'every seated token carries a portrait',
     String(await page.locator('.guest-token .token-portrait .pt').count()));

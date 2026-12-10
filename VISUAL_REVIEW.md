@@ -66,8 +66,16 @@ backstory but never says what the player does or what the game is.
 
 **Original pick: D, "You seat them. The room reacts."** A was retired.
 
-**Current subtitle: "You seat them. They take it personally."** The revision
-keeps the player's action up front and makes the guests' reaction the joke.
+**Current subtitle: "A seating-chart game about exes, feuds, and favours."** (user's
+pick, Dec 10). The judging brief is not a game jam, so the subtitle errs on the
+descriptive side: it says this is a game, names the genre, and names three of
+the ribbons. The user preferred "Keep the peace. Or don't." on wit, and set it
+aside for clarity. The full round of candidates, with layout measurements, is in
+`CANDIDATES.md` § Subtitle.
+
+**Earlier: "You seat them. They take it personally."** It kept the player's
+action up front and made the guests' reaction the joke, but it did not say what
+kind of thing this is.
 
 ### 0.3 Sound and confetti
 

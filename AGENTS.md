@@ -86,7 +86,6 @@ Five levels are playable. The "Awaiting seats" lobby panel was removed (board
 now full width; "Guest personalities" legend lives in Planner's notes) — seat-
 to-seat swap drag + tap-to-seat carry the game; there is no unseat/chip tray.
 An MIT `LICENSE` exists but no `README.md` yet. The hint (Bet 2), planner mode
-(Bet 5) and submission materials remain open. The 166/105 figures above are
-the Dec 9 reports and have not been re-run since. Playtest and agree
-priorities with the user; the verified deadline is Dec 11, 6pm PST. `LOG.md`
-has the detailed checklist.
+(Bet 5) and submission materials remain open. The 166/105 figures above were
+re-run and confirmed on Dec 10. Playtest and agree priorities with the user;
+the verified deadline is Dec 11, 6pm PST. `LOG.md` has the detailed checklist.
