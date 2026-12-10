@@ -10,7 +10,7 @@ Evolving document; the design doc (`DESIGN.md`) is the spec, this is the ledger.
 > hint/planner features remain open. See the "Lobby removal" milestone below
 > for the most recent UI change.
 >
-> **Dec 10, ledger repair (no code changed):** the commit table had drifted
+> **Dec 10, ledger repair (`ffd7640`, no code changed):** the commit table had drifted
 > from `git log`. The lobby-removal row named `7391e85`, a dangling twin of
 > `3e9b7a1` (same tree, message without the `Assisted-by` trailer); the
 > reachable hash is `3e9b7a1`. The ledger commits and `1291d6f`
@@ -69,6 +69,7 @@ Evolving document; the design doc (`DESIGN.md`) is the spec, this is the ledger.
 
 | Hash | Subject | What |
 | --- | --- | --- |
+| `ffd7640` | `docs(log): repair the commit table and stale lobby wording` | Ledger upkeep: dangling `7391e85` → reachable `3e9b7a1`, missing rows restored. |
 | `2f14094` | `docs(log): record lobby-removal commit in ledger` | Ledger upkeep. |
 | `3e9b7a1` | `feat(ui): remove the unused 'Awaiting seats' lobby; give the board the full width` | Lobby removal milestone (see below). 166 headless + 105 browser. *(The ledger first recorded this as `7391e85`, a dangling twin with the same tree; use `3e9b7a1`.)* |
 | `bc2a365` | `feat(ui): list every unsettled connection in Planner's notes` | Open-notes half of every rule; 166 headless + 104 browser. |
