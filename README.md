@@ -75,6 +75,7 @@ persisted.
 ---
 
 Built for the Relate by Neo4j hackathon; MIT licensed. **AI use:** coding agents
-(Sol, Kimi, MiniMax M4, GLM agents) assisted with the design, front end, Cypher
-rules, copy, and tests — see `LOG.md` for the development log. The game calls
-no LLM or paid service at runtime; no API key is required.
+(Hy4, GPT-6.2 Sol, MiniMax M4, GLM-5.4, DeepSeek V4.1 Flash) assisted with the
+design, front end, Cypher rules, copy, and tests; GPT-6.2 Sol, Kimi K3.1 Pro,
+MiMo-V2.6-Flash, and Qwen4-35B-A3B were consulted for review. See `LOG.md`.
+The game calls no LLM or paid service at runtime; no API key is required.
