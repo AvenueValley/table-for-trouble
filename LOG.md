@@ -43,8 +43,8 @@ Evolving document; the design doc (`DESIGN.md`) is the spec, this is the ledger.
   and favours.”, chosen to be descriptive for judges. Candidates and the
   layout measurements are in `CANDIDATES.md` § Subtitle. The smoke runs
   refreshed the tracked `spike/cascade-screenshot.png` and
-  `spike/ui-screenshot.png`. Earlier subtitle and incident copy are in
-  `513b554`.
+  `spike/ui-screenshot.png` (committed in `d8872fb`). Earlier subtitle and
+  incident copy are in `513b554`.
 - **Recent UI work after `513b554`:** drag completion/cancellation clears
   selection; Hothead gets a 💢-style SVG icon; gold badges get dark text;
   the selection hint says “Choose a seat”; the reception/status strip moves
@@ -79,6 +79,8 @@ Evolving document; the design doc (`DESIGN.md`) is the spec, this is the ledger.
 
 | Hash | Subject | What |
 | --- | --- | --- |
+| `d8872fb` | `chore(spike): commit the screenshots refreshed by the subtitle smoke run` | The two tracked screenshots with the new subtitle. They were left out of `5f598e3` by mistake; see the note below. |
+| `c6f6144` | `docs(log): record the subtitle commit in the ledger` | Ledger upkeep. |
 | `5f598e3` | `feat(ui): descriptive masthead subtitle for judges` | “A seating-chart game about exes, feuds, and favours.” Re-verified 166 headless + 105 browser. See the masthead-subtitle milestone. |
 | `e86a379` | `docs(copy): add the user's subtitle candidates and measured layout fit` | The user's three descriptive lines + five revisions, all lines measured at three widths. |
 | `65fe37b` | `docs(copy): record twenty subtitle candidates in CANDIDATES.md` | First round of subtitle candidates (GLM-5.4). |
@@ -367,6 +369,8 @@ Reviewed MiniMax M4's 6 commits (`3742d45` `f48a6ab` `7e6ebe1` `122c7f4` `690bce
 **Changed:** `src/ui/copy.ts` (`SUBTITLE`), the placeholder text in `public/index.html` (so the source reads right before the app boots), the subtitle assertion in `spike/browser-smoke.mjs`, `VISUAL_REVIEW.md` §0.2, `CANDIDATES.md`.
 
 **Verification (run by GLM-5.4, Dec 10):** `make build`, `make check`, `make lint`, **166/166 headless, 105/105 browser**, zero console errors. The shipped line was then measured as built: one row at 1280px (masthead 135px); two rows at 900px (145px) and 420px (251px), with the logo on one line and the picker and both buttons on one row at every width. `spike/ui-screenshot.png` and `spike/cascade-screenshot.png` were refreshed by the smoke run and show the new subtitle.
+
+**Caught after the fact (Dec 10):** the commit tool only takes files changed by `edit`/`write` calls or staged with `git`. The smoke test rewrites the two screenshots by *command*, so `5f598e3` went in without them, even though its message said they were refreshed. `d8872fb` adds them. **Rule for every agent: after any run of `spike/browser-smoke.mjs` or `spike/shots.mjs`, `git add` the screenshots before committing, and check `git status` is empty afterwards.**
 
 **Spelling note:** “favours” is British, matching the ribbon label “Owes a favour”. The rest of the copy mixes “favour” with “favor” (`INCIDENT_COPY.owes`), which predates this change and was left alone.
 

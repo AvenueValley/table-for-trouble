@@ -51,6 +51,11 @@ Keep **all** of these green after every change. Playwright (`1.56.1`, pinned
 dev-only) uses a cached Chromium binary; `spike/browser-smoke.mjs` and
 `spike/shots.mjs` hard-code its path and ports 8099/8098.
 
+**Committing screenshots:** the smoke test rewrites the tracked
+`spike/ui-screenshot.png` and `spike/cascade-screenshot.png`. The `commit`
+tool does not pick up files changed by a command, so `git add` them first,
+and confirm `git status` is empty after committing.
+
 ## Hard rules (violating these breaks the project)
 
 - **The graph is the only game state.** The UI renders from query results;
