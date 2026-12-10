@@ -3,13 +3,17 @@
 Tracks completed work, decisions, concerns/open questions, and the TODO list.
 Evolving document; the design doc (`DESIGN.md`) is the spec, this is the ledger.
 
-> **HANDOFF (Dec 10):** the user is continuing with another agent. Read
-> `AGENTS.md`, then the snapshot and TODO below. At the last verification
-> (GLM-5.4, Dec 10, run on the masthead-subtitle change) `make build`,
-> `make check`, `make lint`, 166/166 headless and 105/105 browser checks
-> passed. Submission materials and the hint/planner features remain open.
-> See the "Masthead subtitle" milestone below for the most recent change,
-> and the TODO for the masthead defect found at tablet width.
+> **HANDOFF (Dec 10, latest):** the user is continuing with another agent.
+> Read `AGENTS.md`, then the snapshot and TODO below. At the last verification
+> (the open-halves complement fix) `make build`, `make check`, `make lint`,
+> **310/310** headless and **105/105** browser checks passed. Submission
+> materials and the hint/planner features remain open. See the open-notes
+> milestone's Dec 10 correction for the most recent change, and the TODO for
+> the masthead defect found at tablet width.
+>
+> **Earlier handoff (Dec 10, pre-fix)**, kept for the record: GLM-5.4 reported
+> `make build`, `make check`, `make lint`, 166/166 headless and 105/105 browser
+> checks passing on the masthead-subtitle change.
 >
 > **Earlier handoff (Dec 9)**, kept for the record: the user continued with
 > another agent after the lobby removal. The regular agent then reported
@@ -38,7 +42,7 @@ Evolving document; the design doc (`DESIGN.md`) is the spec, this is the ledger.
   portraits, sound, confetti), `src/rules.ts` (SCORING_RULES + unified statement
   + signedScore), `src/db/` (adapter), `public/` (style.css, index.html, fonts/),
   `spike/browser-smoke.mjs` (105 browser assertions), and
-  `tests/run.ts` (166 headless assertions).
+  `tests/run.ts` (310 headless assertions).
 - **Masthead subtitle (Dec 10):** now “A seating-chart game about exes, feuds,
   and favours.”, chosen to be descriptive for judges. Candidates and the
   layout measurements are in `CANDIDATES.md` § Subtitle. The smoke runs
@@ -341,6 +345,16 @@ Reviewed MiniMax M4's 6 commits (`3742d45` `f48a6ab` `7e6ebe1` `122c7f4` `690bce
 
 **Tests:** 166 headless (+20: every rule declares an open half; per rule, met ∩ open = ∅ and met ∪ open = the rule's universe; open rows tagged; score unaffected), 104 browser (+5: open notes render, carry captions and worths, sit alongside settled notes, are dashed).
 
+**Correction (Dec 10): the open halves were not true complements.** Found while reviewing the lobby removal, which had masked it rather than fixed it. For `friends-together`, `family-together`, `partners-together`, `feud-apart` and `ex-apart` the open half was written as *"same table"* / *"different tables"*, which are complements only when **both** guests are seated. Unseat one party and the pair is in **neither** half: it silently vanishes from both the score and the notes. The old partition tests could not catch this because they only ever ran on fully-seated levels.
+
+Fixed by writing each open half as the logical complement of its met half (new `NOT_SAME_TABLE` / `NOT_ADJACENT` fragments), so an unseated party always lands in exactly one half. `ex-apart` with `g1` unseated: before, nothing; now a note reading "g1 and g2 are exes, at the same table."
+
+Two related defects found while fixing it:
+- `has-company`'s open half was briefly rewritten as `NOT (satisfiable AND with-company)`, which listed exactly the five tutorial guests who have **no** friend or family — the impossible penalty the Dec 9 calibration removed. Scoped back to satisfiable guests only (alone or unseated).
+- The same bug had a score-side twin: an unseated guest's satisfiable constraint vanished from the score too, so the score briefly under-reported. Both come from the same missing complement and are fixed by the same change.
+
+**Tests:** 310 headless (+138: the partition suite now runs every level **fully seated and with 1 and 3 guests unseated**, plus an unseated guest with friends appearing as an `has-company` note and friendless guests never doing so). Verified the new cases fail on the old clauses (5 failures) and pass on the new ones. 105 browser unchanged.
+
 ### Lobby removal (Dec 9)
 
 **User's reasoning:** the "Awaiting seats" panel is useless — it isn't used (all guests start seated), and relations aren't visible until guests are placed; making actual use of it would add busywork. Scrape it, give the board more space, move "Guest personalities" next to "Read the ribbons".
@@ -518,7 +532,8 @@ Build order (each step keeps tests green; no 2nd source of truth):
 - [ ] **Bet 2: hint as a Cypher query** ("who should swap?"), sharing the score's brain, inspectable in the drawer.
 - [ ] **Bet 5: planner mode** — CSV import, auto-seat (reuse hint query), export chart + `.rl` store. The 20-pt usefulness story.
 - [ ] Daily seeded wedding + progress map (localStorage — `tft-progress` already exists, so a map is cheap) + gossip column.
-- [x] **Planner's notes show the unmet half too — DONE (Dec 9)**. Every rule gained an `openStatement`/`openCaption` (the unmet half of the same constraint); red, dashed notes lead the panel, green ones follow. The two halves partition each rule's satisfiable set (asserted per rule), and the open half never enters the score. 166 headless + 104 browser.
+- [x] **Planner's notes show the unmet half too — DONE (Dec 9)**. Every rule gained an `openStatement`/`openCaption` (the unmet half of the same constraint); red, dashed notes lead the panel, green ones follow. The two halves partition each rule's satisfiable set (asserted per rule), and the open half never enters the score. 104 browser.
+- [x] **Open halves are true complements — DONE (Dec 10)**. Five rules wrote their open half as "same table"/"different tables", which are complements only when both guests are seated; an unseated party fell into neither half and vanished from the score *and* the notes. Now each open half is the logical complement (new `NOT_SAME_TABLE` / `NOT_ADJACENT`), and the partition suite runs every level fully seated and with 1 and 3 guests unseated. `has-company` stays scoped to satisfiable guests. 310 headless + 105 browser. See the open-notes milestone's Dec 10 correction.
 - [x] **Lobby panel removed — DONE (Dec 9)**. The "Awaiting seats" tray was unused (relations only appear once guests are placed; using it would be busywork). Removed the panel, chips, chip-drag, right-click unseat, and how-to-play hint; board now takes the full width (2-column grid); "Guest personalities" legend moved into Planner's notes below "Read the ribbons". Seat-to-seat swap drag + tap-to-seat carry the game. 166 headless + 105 browser. See the lobby-removal milestone.
 - [ ] **Fix the review's open concerns** (HANDOFF_NOTES §3): 40-guest@420px hit targets (text seat picker), confetti over controls, `patchTokenMood()` no-op, per-guest relationship text list, query drawer showing the unified statement. None blocking.
 - [x] **FULL visual identity + voice — DONE (39/39 browser)**. Implemented `VISUAL_IDENTITY.md`: palette, self-hosted serif (TFT Serif, OFL), linen/place-card/ribbon SVG art, trait seals, redundant ribbon encoding, newspaper results, `data-goal` mode CSS (toggle UI is Bet 4), centralized microcopy (`copy.ts`), 3 reduced-motion-gated micro-interactions, dark mode, stable DOM nodes. See the "Visual identity milestone" section above + § "Deferred" for honesty-gated bits (results headlines, trait mechanics, stars) that belong to Bet 4.

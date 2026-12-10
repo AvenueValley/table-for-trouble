@@ -443,21 +443,22 @@ RETURN 'good-company' AS rule, a.id AS a, b.id AS b`,
     'ex-apart': `MATCH (a:Guest)-[:EX_OF]-(b:Guest) WHERE a.id < b.id RETURN 'ex-apart' AS rule, a.id AS a, b.id AS b`,
     'has-company': `MATCH (g:Guest) WHERE EXISTS { MATCH (g)-[:FRIENDS_WITH|FAMILY_OF]-(:Guest) } RETURN 'has-company' AS rule, g.id AS a, '' AS b`,
   };
-  const levels = ['tutorial', 'easy-1', 'mid', 'showpiece'];
-  for (const id of levels) {
-    const { db, run } = freshDb();
-    seed(db, levelById(id));
+  /** Check both halves partition every rule's satisfiable set. */
+  const partition = (
+    label: string,
+    run: (s: string) => Envelope,
+  ): void => {
     const met = run(SCORE_UNION);
     const unmet = run(OPEN);
-    ok(`${id}: open notes run cleanly`, unmet.error === null, unmet.error ?? '');
-    ok(`${id}: open rows are tagged open`, unmet.rows.every((r) => r['open'] === true), '');
+    ok(`${label}: open notes run cleanly`, unmet.error === null, unmet.error ?? '');
+    ok(`${label}: open rows are tagged open`, unmet.rows.every((r) => r['open'] === true), '');
 
     for (const rule of SCORING_RULES) {
       const key = (r: Record<string, unknown>) => `${r['a']}|${r['b']}`;
       const metSet = new Set(met.rows.filter((r) => r['rule'] === rule.id).map(key));
       const unmetSet = new Set(unmet.rows.filter((r) => r['rule'] === rule.id).map(key));
       const overlap = [...unmetSet].filter((k) => metSet.has(k));
-      ok(`${id}: ${rule.id} — a constraint is never both met and unmet`,
+      ok(`${label}: ${rule.id} — a constraint is never both met and unmet`,
         overlap.length === 0, overlap.join(' '));
       // Every satisfiable instance is accounted for in one half or the other.
       // good-company is the adjacent-half of friends-together, so its universe
@@ -465,13 +466,46 @@ RETURN 'good-company' AS rule, a.id AS a, b.id AS b`,
       const total = rule.id === 'good-company'
         ? met.rows.filter((r) => r['rule'] === 'friends-together').length
         : run(TOTAL[rule.id]!).rows.length;
-      ok(`${id}: ${rule.id} — halves cover every instance (${metSet.size}+${unmetSet.size}=${total})`,
+      ok(`${label}: ${rule.id} — halves cover every instance (${metSet.size}+${unmetSet.size}=${total})`,
         metSet.size + unmetSet.size === total, `${metSet.size}+${unmetSet.size} vs ${total}`);
     }
     // The score itself never counts the open half.
-    ok(`${id}: open notes do not affect the seating score`,
+    ok(`${label}: open notes do not affect the seating score`,
       met.rows.every((r) => r['open'] === false),
       String(scoreFromRuleRows(met.rows).total));
+  };
+
+  const levels = ['tutorial', 'easy-1', 'mid', 'showpiece'];
+  for (const id of levels) {
+    // Fully seated, then with guests in the lobby. An unseated party is in
+    // NEITHER "same table" nor "different tables", so the open half must be
+    // written as a true complement or the constraint silently disappears from
+    // both the score and the notes (regression found Dec 10).
+    for (const unseat of [[], ['g1'], ['g1', 'g2', 'g3']] as string[][]) {
+      const { db, run } = freshDb();
+      seed(db, levelById(id));
+      for (const guest of unseat) run(UNSEAT, { guest });
+      partition(`${id}${unseat.length ? ` (unseated ${unseat.join(',')})` : ''}`, run);
+      db.free();
+    }
+  }
+
+  // An unseated guest who has friends/family is satisfiable, so the rule that
+  // would reward seating them must say so rather than going quiet.
+  {
+    const { db, run } = freshDb();
+    seed(db, levelById('tutorial'));
+    run(UNSEAT, { guest: 'g1' }); // Ada: friends with Eve, family to Bea
+    const orphans = run(OPEN).rows
+      .filter((r) => r['rule'] === 'has-company')
+      .map((r) => String(r['a']));
+    ok('an unseated guest with friends shows as an open has-company note',
+      orphans.includes('g1'), JSON.stringify(orphans));
+    // Guests with no friend or family at all are never the player's to fix.
+    const noFriends = run(`MATCH (g:Guest) WHERE NOT EXISTS { MATCH (g)-[:FRIENDS_WITH|FAMILY_OF]-(:Guest) }
+RETURN g.id AS id`).rows.map((r) => String(r['id']));
+    ok('no open has-company note for guests with no friends or family',
+      orphans.every((id) => !noFriends.includes(id)), `${JSON.stringify(orphans)} vs ${JSON.stringify(noFriends)}`);
     db.free();
   }
 }

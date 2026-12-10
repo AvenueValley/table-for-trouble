@@ -51,6 +51,15 @@ const SAME_TABLE = `MATCH (a:Guest)-[:SITS_IN]->(:Seat)-[:AT]->(t:Table)
 MATCH (b:Guest)-[:SITS_IN]->(:Seat)-[:AT]->(t)
 WHERE a.id < b.id`;
 
+/** NOT the same table — true when either guest is unseated, too. This is the
+ * complement of SAME_TABLE, so an unseated party is never in neither half. */
+const NOT_SAME_TABLE = `NOT EXISTS {
+  MATCH (a)-[:SITS_IN]->(:Seat)-[:AT]->(:Table)<-[:AT]-(:Seat)<-[:SITS_IN]-(b)
+}`;
+
+/** NOT in neighbouring chairs (for a pair already known to share a table). */
+const NOT_ADJACENT = `NOT EXISTS { MATCH (a)-[:SITS_IN]->(:Seat)-[:NEXT_TO]-(:Seat)<-[:SITS_IN]-(b) }`;
+
 /** The same pair, on neighbouring chairs (a subset of SAME_TABLE). */
 const ADJACENT = `MATCH (a:Guest)-[:SITS_IN]->(sa:Seat)-[:AT]->(t:Table)
 MATCH (b:Guest)-[:SITS_IN]->(sb:Seat)-[:AT]->(t)
@@ -70,11 +79,8 @@ ${SEATED}
 RETURN a.id AS a, b.id AS b, '' AS c, t.id AS tbl
 ORDER BY a, b`,
     openStatement: `MATCH (a:Guest)-[:FRIENDS_WITH]-(b:Guest)
-WHERE a.id < b.id
-MATCH (a)-[:SITS_IN]->(:Seat)-[:AT]->(ta:Table)
-MATCH (b)-[:SITS_IN]->(:Seat)-[:AT]->(tb:Table)
-WHERE ta.id <> tb.id
-RETURN a.id AS a, b.id AS b, '' AS c, ta.id AS tbl
+WHERE a.id < b.id AND ${NOT_SAME_TABLE}
+RETURN a.id AS a, b.id AS b, '' AS c, '' AS tbl
 ORDER BY a, b`,
     params: {},
   },
@@ -90,11 +96,8 @@ ${SEATED}
 RETURN a.id AS a, b.id AS b, '' AS c, t.id AS tbl
 ORDER BY a, b`,
     openStatement: `MATCH (a:Guest)-[:FAMILY_OF]-(b:Guest)
-WHERE a.id < b.id
-MATCH (a)-[:SITS_IN]->(:Seat)-[:AT]->(ta:Table)
-MATCH (b)-[:SITS_IN]->(:Seat)-[:AT]->(tb:Table)
-WHERE ta.id <> tb.id
-RETURN a.id AS a, b.id AS b, '' AS c, ta.id AS tbl
+WHERE a.id < b.id AND ${NOT_SAME_TABLE}
+RETURN a.id AS a, b.id AS b, '' AS c, '' AS tbl
 ORDER BY a, b`,
     params: {},
   },
@@ -110,11 +113,8 @@ ${SEATED}
 RETURN a.id AS a, b.id AS b, '' AS c, t.id AS tbl
 ORDER BY a, b`,
     openStatement: `MATCH (a:Guest)-[:PARTNER_OF]-(b:Guest)
-WHERE a.id < b.id
-MATCH (a)-[:SITS_IN]->(:Seat)-[:AT]->(ta:Table)
-MATCH (b)-[:SITS_IN]->(:Seat)-[:AT]->(tb:Table)
-WHERE ta.id <> tb.id
-RETURN a.id AS a, b.id AS b, '' AS c, ta.id AS tbl
+WHERE a.id < b.id AND ${NOT_SAME_TABLE}
+RETURN a.id AS a, b.id AS b, '' AS c, '' AS tbl
 ORDER BY a, b`,
     params: {},
   },
@@ -132,6 +132,11 @@ MATCH (g)-[:SITS_IN]->(:Seat)-[:AT]->(t:Table)
 WHERE ${SITS_WITH}
 RETURN g.id AS a, '' AS b, '' AS c, t.id AS tbl
 ORDER BY a`,
+    // Open: only guests for whom the rule is SATISFIABLE — those with someone
+    // to sit with — who are not currently with company (alone, or not seated).
+    // Guests with no friend or family at all are not the player's to fix, so
+    // they never appear here (the same "no impossible penalty" rule the score
+    // follows).
     openStatement: `MATCH (g:Guest)
 WHERE ${HAS_SOMEONE} AND ${SITS_ALONE}
 RETURN g.id AS a, '' AS b, '' AS c, '' AS tbl
@@ -152,9 +157,12 @@ WHERE ta.id <> tb.id
 RETURN a.id AS a, b.id AS b, '' AS c, ta.id AS tbl
 ORDER BY a, b`,
     openStatement: `MATCH (a:Guest)-[:FEUDS_WITH]-(b:Guest)
-WHERE a.id < b.id
-${SEATED}
-RETURN a.id AS a, b.id AS b, '' AS c, t.id AS tbl
+WHERE a.id < b.id AND NOT EXISTS {
+  MATCH (a)-[:SITS_IN]->(:Seat)-[:AT]->(ta:Table)
+  MATCH (b)-[:SITS_IN]->(:Seat)-[:AT]->(tb:Table)
+  WHERE ta.id <> tb.id
+}
+RETURN a.id AS a, b.id AS b, '' AS c, '' AS tbl
 ORDER BY a, b`,
     params: {},
   },
@@ -172,9 +180,12 @@ WHERE ta.id <> tb.id
 RETURN a.id AS a, b.id AS b, '' AS c, ta.id AS tbl
 ORDER BY a, b`,
     openStatement: `MATCH (a:Guest)-[:EX_OF]-(b:Guest)
-WHERE a.id < b.id
-${SEATED}
-RETURN a.id AS a, b.id AS b, '' AS c, t.id AS tbl
+WHERE a.id < b.id AND NOT EXISTS {
+  MATCH (a)-[:SITS_IN]->(:Seat)-[:AT]->(ta:Table)
+  MATCH (b)-[:SITS_IN]->(:Seat)-[:AT]->(tb:Table)
+  WHERE ta.id <> tb.id
+}
+RETURN a.id AS a, b.id AS b, '' AS c, '' AS tbl
 ORDER BY a, b`,
     params: {},
   },
@@ -190,7 +201,7 @@ RETURN a.id AS a, b.id AS b, '' AS c, t.id AS tbl
 ORDER BY a, b`,
     openStatement: `${SAME_TABLE}
 MATCH (a)-[:FRIENDS_WITH]-(b)
-WHERE NOT EXISTS { MATCH (a)-[:SITS_IN]->(sa2:Seat)-[:NEXT_TO]-(sb2:Seat)<-[:SITS_IN]-(b) }
+WHERE ${NOT_ADJACENT}
 RETURN a.id AS a, b.id AS b, '' AS c, t.id AS tbl
 ORDER BY a, b`,
     params: {},
