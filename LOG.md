@@ -61,10 +61,9 @@ Evolving document; the design doc (`DESIGN.md`) is the spec, this is the ledger.
   seat picker was never built) and a textual per-guest relationship list.
   Other concerns include confetti over controls, `patchTokenMood()` being a
   no-op, and the drawer not showing the unified score statement.
-- **Submission:** no `README.md` yet (MIT `LICENSE` added, credited to Team Table for Trouble). The verified checklist
-  calls for the prescribed README, public repo with `relate` topic, disclosure
-  of Relate capabilities / third-party tools / significant AI use, and an
-  accessible ≤2-minute demo video. Five committed `.rl` stores exist, but their
+- **Submission:** `README.md` now exists (prescribed template, short + complete; reviewed by Sol). MIT `LICENSE` added (Team Table for Trouble). The verified checklist
+  still needs: public repo with `relate` topic, and an accessible ≤2-minute
+  demo video (or working demo link + screenshots). Five committed `.rl` stores exist, but their
   CLI round-trip is not verified. Deadline Dec 11, 6pm PST (Dec 12 02:00 UTC).
   Earlier README deferral was to avoid rewriting it; confirm priority with the
   user before starting new submission or feature work.
@@ -79,6 +78,7 @@ Evolving document; the design doc (`DESIGN.md`) is the spec, this is the ledger.
 
 | Hash | Subject | What |
 | --- | --- | --- |
+| `61ddeea` | `docs: add README (prescribed template) + fix make clean deleting stores` | Short, complete README in the mandatory template, reviewed by Sol; `make clean` no longer deletes committed `.rl` stores. Verified the clean-clone path. |
 | `d8872fb` | `chore(spike): commit the screenshots refreshed by the subtitle smoke run` | The two tracked screenshots with the new subtitle. They were left out of `5f598e3` by mistake; see the note below. |
 | `c6f6144` | `docs(log): record the subtitle commit in the ledger` | Ledger upkeep. |
 | `5f598e3` | `feat(ui): descriptive masthead subtitle for judges` | “A seating-chart game about exes, feuds, and favours.” Re-verified 166 headless + 105 browser. See the masthead-subtitle milestone. |
