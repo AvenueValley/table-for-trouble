@@ -85,6 +85,9 @@ Evolving document; the design doc (`DESIGN.md`) is the spec, this is the ledger.
 
 | Hash | Subject | What |
 | --- | --- | --- |
+| `85fc461` | `chore(spike): commit the cascade screenshot refreshed by the copy smoke run` | The screenshot for `933d586`; staged with `git add` per the rule below. |
+| `933d586` | `feat(copy): second round of incident captions and wave headings` | Seven of nine captions and two of four wave headings replaced; trait suffixes match the legend. 310 headless + 105 browser. See the incident-copy milestone. |
+| `7c00ad6` | `fix(rules): make every rule's open half a true complement` | Open-notes fix. Took the headless suite to 310. |
 | `9f3e7eb` | `feat(portraits): make facial hair congruent with the name's gender cue` | See the portrait-congruence milestone below. 172 headless + 105 browser. |
 | `fec0162` | `docs(readme): correct the AI-use disclosure from the session evidence` | AI-use line now names the 5 agents + 4 consult models from the JSONL/config. |
 | `14a1a07` | `docs(log): update submission snapshot + record README commit` | Ledger upkeep. |
