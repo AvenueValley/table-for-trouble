@@ -78,7 +78,7 @@ Evolving document; the design doc (`DESIGN.md`) is the spec, this is the ledger.
 
 | Hash | Subject | What |
 | --- | --- | --- |
-| *(pending)* | `feat(portraits): make facial hair congruent with the name's gender cue` | See the portrait-congruence milestone below. 172 headless + 105 browser. |
+| `9f3e7eb` | `feat(portraits): make facial hair congruent with the name's gender cue` | See the portrait-congruence milestone below. 172 headless + 105 browser. |
 | `fec0162` | `docs(readme): correct the AI-use disclosure from the session evidence` | AI-use line now names the 5 agents + 4 consult models from the JSONL/config. |
 | `14a1a07` | `docs(log): update submission snapshot + record README commit` | Ledger upkeep. |
 | `5572196` | `docs: add README (prescribed template) + fix make clean deleting stores` | Short, complete README in the mandatory template, reviewed by Sol; `make clean` no longer deletes committed `.rl` stores. Verified the clean-clone path. *(Same tree as a dangling `61ddeea` from another session; use the reachable hash.)* |
