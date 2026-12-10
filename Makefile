@@ -59,6 +59,6 @@ check:
 dev: build
 	node $(ROOT)/scripts/serve.js
 
-## Remove generated artifacts.
+## Remove generated artifacts (NOT the committed .rl stores judges inspect).
 clean:
-	rm -rf $(BUILD) $(PUBLIC)/app $(PUBLIC)/relate $(ROOT)/stores
+	rm -rf $(BUILD) $(PUBLIC)/app $(PUBLIC)/relate
