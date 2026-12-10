@@ -2,7 +2,9 @@
 
 The seven replay lines from the copy review, grouped by what they replace. Each section has five initial suggestions, then ten each from Kimi, MiMo, and Qwen4, with their original draft, critique, revision, rating, and rankings. The ratings are the respective models’ judgments, not acceptance decisions. Some drafts intentionally repeat the current line for comparison. To pick a line, give its section, source, and number (e.g. “Debt, Qwen4 #3”).
 
-[Feud](#feud) · [Debt](#debt) · [Taking sides](#taking-sides) · [Spillover](#spillover) · [Grapevine](#grapevine) · [Tempest](#tempest) · [Dove](#dove) · [Wave heading](#wave-heading)
+A later section covers the [masthead subtitle](#subtitle) (Dec 10): twenty candidates from GLM-5.4, none shipped yet.
+
+[Feud](#feud) · [Debt](#debt) · [Taking sides](#taking-sides) · [Spillover](#spillover) · [Grapevine](#grapevine) · [Tempest](#tempest) · [Dove](#dove) · [Wave heading](#wave-heading) · [Subtitle](#subtitle)
 
 **Implementation notes:** `[Table]` and `[T]` are table labels. `[J]` and `[L]` are the joiner and listener; some drafts use `[A]` for either. `[Carrier]` / `[C]` needs a query/renderer change. The debt row doesn’t say who owes whom, and the taking-sides row doesn’t identify the ally. Both trait suffixes can apply to the same spark; the current renderer shows only one and omits the Tempest suffix when a guest joins. Treat dialogue, timing, eyewitness claims, and physical gestures in drafts as narration, not facts supplied by the engine. The exes caption is unchanged and isn’t up for selection. Kimi’s † marks narrated staging; ‡ means the draft needs the carrier’s name.
 
@@ -498,3 +500,58 @@ The initial review also proposed five alternatives to **The Tables Take Sides**.
 3. The Table Weighs In
 4. No Longer Between Two Guests
 5. An Interested Party
+
+## Subtitle
+
+**Current:** “You seat them. They take it personally.”
+
+**Status (Dec 10):** none of these is shipped. The user liked “Please be seated. Not there.” best and is drafting a line of their own. To pick a line, give its number (e.g. “Subtitle #3”).
+
+**Brief:** replace the masthead subtitle. It sits in a rounded pill under the logo; the current line is 39 characters and the pill wraps on narrow screens. It should state the loop (the player's action, then what it sets off), stay in voice, and avoid the words “Guest personalities”, which head a legend further down the page.
+
+**Criteria:**
+- **Loop** — says what the player does and what follows.
+- **Voice** — laughs at the choreography, never at guests; no violence, alcohol or fire.
+- **Fit** — short enough for the pill at every width.
+- **Both modes** — true whether the goal is calm or drama.
+- **Collision** — does not repeat a label already on screen.
+
+All 20 were drafted, critiqued and rated by GLM-5.4. Ratings are its judgment, not an acceptance decision.
+
+### GLM-5.4 — Subtitle
+
+| # | Initial wording | Critique | Revised wording / keep | Final |
+| --- | --- | --- | --- | --- |
+| 1 | “You can't pick your family. You can pick their seats.” | The best twist on the old saying, but the game has friends and exes too. “Family” is the funny case, so keep it. | **keep** | ★★★★★ |
+| 2 | “Someone always makes a scene. You decide who.” | Strong, but a scene is never guaranteed: a good chart can produce no incidents. | **keep** — best in Let It Burn, slightly a stretch in calm | ★★★★ |
+| 3 | “Please be seated. Not there.” | The usher's line, undercut. Punchiest here. It says nothing about drama, so the board must carry that. | **keep** | ★★★★ |
+| 4 | “Tonight's seating chart is tomorrow's gossip column.” | Matches the society-column voice and the results screen (“The Place Card Post”). No verb for the player, and it runs long. | **keep** | ★★★★ |
+| 5 | “You pick the seats. They pick the sides.” | Short, parallel, and names the taking-sides wave. The second half only makes sense once you've played it. | **keep** | ★★★★ |
+| 6 | “Something old, something new, an ex at table two.” | Very wedding. It promises an ex at a specific table, which is false, and it hides the game. | “Something old, something new, somebody's ex at table two.” | ★★★ |
+| 7 | “The couple asked for a simple seating chart.” | Dry setup with no punchline. | “The couple asked for a simple seating chart. Then came the guest list.” | ★★★ |
+| 8 | “The cake is ordered. The seating chart is your problem.” | Funny, but it's a brief, not a loop. | **keep** | ★★★ |
+| 9 | “Two families are becoming one. Seat accordingly.” | Good officiant voice. “Accordingly” gives no instruction. | **keep** | ★★★ |
+| 10 | “Every place card comes with relatives.” | Cute and short. Rests on family only, like #1 but weaker. | **keep** | ★★★ |
+| 11 | “The couple is fine. It's everybody else.” | Good news/bad-news shape and kind to the couple. “Fine” is flat and it doesn't mention seating. | “The couple is fine. It's the seating that's complicated.” | ★★★ |
+| 12 | “The trouble never stays where you seat it.” | States the cascade thesis. Downbeat as a first impression. | **keep** | ★★★ |
+| 13 | “A chair can't start an argument. Two chairs can.” | Neat and true to the adjacency rule. A little abstract. | **keep** | ★★★ |
+| 14 | “It's not who you invite. It's who they know.” | Sharp, and it points at the graph. On its own it reads as a line about parties, not a game. | **keep** | ★★★ |
+| 15 | “Every guest brings history. You decide where it sits.” | Clear loop, a bit earnest and long. | **keep** | ★★★ |
+| 16 | “Who sits where, and who's still speaking afterward.” | States cause and effect. Question-like and long. | **keep** | ★★★ |
+| 17 | “Happily ever after, seating permitting.” | Charming and very wedding, but it names the calm mode's button (“Happily Ever After”) and suggests only the calm goal. | **keep** | ★★★ |
+| 18 | “The guest list was the easy part.” | Dry and short. Says nothing about the game, and the phrase is common in wedding-planning blogs. | **keep** | ★★ |
+| 19 | “Seat everyone nicely. Or interestingly.” | Names both modes with a nice turn. “Nicely” undersells that there is a puzzle. | **keep** | ★★★ |
+| 20 | “A wedding seating puzzle, with consequences.” | Honest, and useful for judges, but flat. | “A wedding seating puzzle. With consequences.” | ★★★ |
+
+**Top three:**
+1. **#1** — the player's action is the punchline, and it holds in both modes. The longest of the three at 53 characters, so check the narrow layout.
+2. **#5** — the shortest of the three at 40, and the only one that names what happens in the cascade.
+3. **#3** — the funniest and shortest of all at 28, in the unflappable-planner voice. It leans on the board and the help dialog to explain the drama.
+
+**Recommendation: #3**, with #1 as the safer pitch if the subtitle has to explain the game on its own. For judges, **#4** sells the gossip-column angle instead.
+
+**Before shipping #3:** its exact wording is the tagline of a personal website (luludownsouth.com, found Dec 10), so rework it slightly. The wording is two ordinary sentences, but there is no reason to ship a line that someone else is using.
+
+**Character counts:** current 39 · #3 28 · #5 40 · #1 53 · #4 52 · #17 39 · #8 55 (the longest).
+
+**If a line is picked:** it changes in `src/ui/copy.ts` (`SUBTITLE`), the subtitle assertion in `spike/browser-smoke.mjs`, `VISUAL_REVIEW.md` §0.2 and `LOG.md`. The static text in `public/index.html` is only a placeholder and is overwritten at startup.
