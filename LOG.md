@@ -79,6 +79,7 @@ Evolving document; the design doc (`DESIGN.md`) is the spec, this is the ledger.
 
 | Hash | Subject | What |
 | --- | --- | --- |
+| `5f598e3` | `feat(ui): descriptive masthead subtitle for judges` | “A seating-chart game about exes, feuds, and favours.” Re-verified 166 headless + 105 browser. See the masthead-subtitle milestone. |
 | `e86a379` | `docs(copy): add the user's subtitle candidates and measured layout fit` | The user's three descriptive lines + five revisions, all lines measured at three widths. |
 | `65fe37b` | `docs(copy): record twenty subtitle candidates in CANDIDATES.md` | First round of subtitle candidates (GLM-5.4). |
 | `ffd7640` | `docs(log): repair the commit table and stale lobby wording` | Ledger upkeep: dangling `7391e85` → reachable `3e9b7a1`, missing rows restored. |
