@@ -2,8 +2,9 @@
 
 **Read `LOG.md` first.** It is the authoritative, evolving work ledger for
 this project: completed work, decisions (D1–D18), concerns/open questions,
-the TODO, commit history, and a "Where we are / what's next" handoff snapshot.
-This file is only a map to it.
+the TODO, and a "Where we are / what's next" handoff snapshot. It does not
+log commits: use `git log --oneline` for history. This file is only a map
+to it.
 
 ## The project
 
@@ -19,7 +20,9 @@ offline site** — no server, no network after load, no API key.
 1. **`LOG.md`** — the ledger. Start with the "Where we are / what's next"
    snapshot and the TODO near the bottom; read the milestone sections for
    *why* things are the way they are. Update it as you work (it is the handoff
-   record between agents).
+   record between agents). Record *why* a change was made in a milestone
+   section; do not list commit hashes, and do not make a commit whose only
+   purpose is to record another commit.
 2. **`DESIGN.md`** — technical spec (verified Relate WASM/Cypher facts, graph
    schema, architecture, submission requirements). Some §4/§6/§7 details are
    stale after MiniMax M4's work — see `HANDOFF_NOTES.md` §5.

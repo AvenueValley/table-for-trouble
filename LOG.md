@@ -11,24 +11,13 @@ Evolving document; the design doc (`DESIGN.md`) is the spec, this is the ledger.
 > milestone below for the most recent change, and the TODO for the debt
 > rule that is missing and the masthead defect found at tablet width.
 >
-> **Earlier handoff (Dec 10, open-halves fix)**, kept for the record: the
-> same counts passed on the open-halves complement fix.
+> **Dec 10: no more commit logging.** The commit table was removed because it
+> duplicated `git log` and had drifted from it. See "Git quirks" below. Older
+> notes in this file that cite `7391e85`, `9f3e7eb`, `61ddeea` or `df34b53`
+> are citing dangling twins; the reachable hashes are listed there.
 >
-> **Earlier handoff (Dec 10, pre-fix)**, kept for the record: GLM-5.4 reported
-> `make build`, `make check`, `make lint`, 166/166 headless and 105/105 browser
-> checks passing on the masthead-subtitle change.
->
-> **Earlier handoff (Dec 9)**, kept for the record: the user continued with
-> another agent after the lobby removal. The regular agent then reported
-> `make build`, `make check`, `make lint`, 166/166 headless and 105/105
-> browser checks passing.
->
-> **Dec 10, ledger repair (`ffd7640`, no code changed):** the commit table had drifted
-> from `git log`. The lobby-removal row named `7391e85`, a dangling twin of
-> `3e9b7a1` (same tree, message without the `Assisted-by` trailer); the
-> reachable hash is `3e9b7a1`. The ledger commits and `1291d6f`
-> (first-visit help) were missing from the table and are now listed. Stale
-> "bump to the lobby" wording in the snapshot was corrected.
+> Earlier verifications are recorded in each milestone section; the counts
+> above are the latest.
 
 ## Where we are / what's next (handoff snapshot)
 
@@ -81,48 +70,29 @@ Evolving document; the design doc (`DESIGN.md`) is the spec, this is the ledger.
   "Reception drama" (nonnegative); "Let It Burn" is a metaphor — no fire
   imagery. Keep tests green after every change (see the verify commands above).
 
-## Commits
+## Git quirks
 
-| Hash | Subject | What |
-| --- | --- | --- |
-| `85fc461` | `chore(spike): commit the cascade screenshot refreshed by the copy smoke run` | The screenshot for `933d586`; staged with `git add` per the rule below. |
-| `933d586` | `feat(copy): second round of incident captions and wave headings` | Seven of nine captions and two of four wave headings replaced; trait suffixes match the legend. 310 headless + 105 browser. See the incident-copy milestone. |
-| `7c00ad6` | `fix(rules): make every rule's open half a true complement` | Open-notes fix. Took the headless suite to 310. |
-| `9f3e7eb` | `feat(portraits): make facial hair congruent with the name's gender cue` | See the portrait-congruence milestone below. 172 headless + 105 browser. |
-| `fec0162` | `docs(readme): correct the AI-use disclosure from the session evidence` | AI-use line now names the 5 agents + 4 consult models from the JSONL/config. |
-| `14a1a07` | `docs(log): update submission snapshot + record README commit` | Ledger upkeep. |
-| `5572196` | `docs: add README (prescribed template) + fix make clean deleting stores` | Short, complete README in the mandatory template, reviewed by Sol; `make clean` no longer deletes committed `.rl` stores. Verified the clean-clone path. *(Same tree as a dangling `61ddeea` from another session; use the reachable hash.)* |
-| `d8872fb` | `chore(spike): commit the screenshots refreshed by the subtitle smoke run` | The two tracked screenshots with the new subtitle. They were left out of `5f598e3` by mistake; see the note below. |
-| `c6f6144` | `docs(log): record the subtitle commit in the ledger` | Ledger upkeep. |
-| `5f598e3` | `feat(ui): descriptive masthead subtitle for judges` | “A seating-chart game about exes, feuds, and favours.” Re-verified 166 headless + 105 browser. See the masthead-subtitle milestone. |
-| `e86a379` | `docs(copy): add the user's subtitle candidates and measured layout fit` | The user's three descriptive lines + five revisions, all lines measured at three widths. |
-| `65fe37b` | `docs(copy): record twenty subtitle candidates in CANDIDATES.md` | First round of subtitle candidates (GLM-5.4). |
-| `ffd7640` | `docs(log): repair the commit table and stale lobby wording` | Ledger upkeep: dangling `7391e85` → reachable `3e9b7a1`, missing rows restored. |
-| `2f14094` | `docs(log): record lobby-removal commit in ledger` | Ledger upkeep. |
-| `3e9b7a1` | `feat(ui): remove the unused 'Awaiting seats' lobby; give the board the full width` | Lobby removal milestone (see below). 166 headless + 105 browser. *(The ledger first recorded this as `7391e85`, a dangling twin with the same tree; use `3e9b7a1`.)* |
-| `bc2a365` | `feat(ui): list every unsettled connection in Planner's notes` | Open-notes half of every rule; 166 headless + 104 browser. |
-| `12c6967` | `docs(log): record license commit in ledger` | Ledger upkeep. |
-| `c846594` | `docs: add MIT license (Team Table for Trouble)` | `LICENSE` + `license` field in `package.json`. |
-| `9ee3981` … `1291d6f` | First-visit help and seating polish (2 commits) | `1291d6f`: illustrated help dialog (`?` reopens it, `tft-help-seen`), reception/status strip above the board, "Choose a seat" hint, Hothead SVG mark, dark text on gold badges, drag clears selection. 95 headless + 99 browser at the time. `9ee3981` holds only the screenshots refreshed before that work. |
-| `513b554` | `feat(ui): sharpen the wedding reception copy` | Subtitle, incident copy and trait labels; `CANDIDATES.md` records the brainstorm. |
-| `6e8e7b6` | `docs: AGENTS.md + LOG.md handoff for the next agent` | Previous handoff. |
-| `ba4281f` | `docs(log): record calibration commit in ledger` | Ledger upkeep. |
-| `b72667d` | `feat(game): satisfaction-point score calibration + two easy levels` | User's game-design priorities. 92 headless + 78 browser. See calibration milestone. *(Same tree as a dangling `df34b53` from another session — the other agent re-committed identical content; use `b72667d` as the reachable hash.)* |
-| `63d26ab` | `docs(log): independent review of MiniMax M4's visual redesign` | My independent verification of the redesign; open concerns logged. |
-| `babeb4f` … `3742d45` | MiniMax M4 visual review (6 commits) | "The Toy Reception" identity + portraits/sound/confetti + Bet 1/3/4 + `VISUAL_REVIEW.md`, `HANDOFF_NOTES.md`. 82/82 headless, 74/74 browser. Independently reviewed (see below). |
-| `966bb2f` | `docs: FRONTEND_HANDOFF.md — brief for external visual review` | Handoff note for other agents reviewing visuals ("too serious / not game-like"). |
-| `c49fd42` | `feat(theme): full wedding visual identity — 'The Ribbon Chart'` | Full visual identity milestone (see below). 63 headless + 39 browser tests green. |
-| `ecc957f` | `docs: visual identity + voice spec from Sol/Kimi consult; decisions D16-D18` | VISUAL_IDENTITY.md, resolved Q1-Q4, "Let It Burn" kept (user overrule). |
-| `2a3e1b7` | `docs: add GAMEPLAN.md — ambitious game design; defer submission polish` | Game plan (GAMEPLAN.md), deferred submission deliverables, bet build order. |
-| `3b4d24e` | `feat(cascade): reception waves, step-through replay, why-chains, morning-after results` | Reception cascade milestone (see below). 63 headless + 31 browser tests green. |
-| `e8af8e1` | `feat(ui): playable seating UI — vanilla TS, persistent SVG, Pointer Events drag` | Seating UI milestone (see below). 49 headless + 15 browser tests green. |
-| `3c9e71a` | `docs(log): front-end stack decision (D13-D15) after consulting Sol + Kimi` | Front-end decision + consultant advice. |
-| `51bb439` | `docs(log): record Stagehand evaluation (D12) — not adopted` | Stagehand verdict. |
-| `5f3b090` | `docs(log): record second commit in the ledger` | Ledger upkeep. |
-| `2cafb71` | `docs: verify contest rules from downloaded Devpost pages; record Playwright status` | Verified rules (DESIGN.md §10, LOG rules section, TODO deliverables, D10/D11). Doc-only. |
-| `41ac62b` | `feat: foundation — Relate WASM spike, schema, adapter, rules, stores, browser proof` | Initial commit: everything in "Completed work" below. All checks green. |
+There is no commit table here any more (Dec 10, the user's call): it duplicated
+`git log`, drifted from it, and 21 of 56 commits existed only to update it.
+**Use `git log --oneline` for history.** Milestones below say *why* things
+changed; they do not list hashes. Do not add commit rows to this file, and do
+not make a commit whose only purpose is to record another commit.
 
-*(The `commit` tool could not see the repo before the first commit existed; used `git` via bash. With a HEAD now present it should work — if not, keep using bash.)*
+Two things `git log` will not tell you:
+
+- **Four commits have dangling twins.** When two sessions commit the same
+  work, one copy ends up unreachable from `master`. The twins have the same
+  tree and parent as the real commit and differ only by a missing
+  `Assisted-by` trailer. The reachable hashes are `3e9b7a1` (lobby removal),
+  `47259d9` (portrait congruence), `5572196` (README), `b72667d` (score
+  calibration). Their twins `7391e85`, `9f3e7eb`, `61ddeea` and `df34b53` are
+  not on `master` and will not be pushed. Older notes in this file that cite a
+  twin are citing that same work.
+- **Files rewritten by a command need `git add`.** The `commit` tool takes
+  files changed by `edit`/`write` and files staged with `git`; it does not take
+  files a command rewrote. The smoke test rewrites two tracked screenshots, so
+  after `spike/browser-smoke.mjs` or `spike/shots.mjs`, `git add` them and
+  confirm `git status` is empty. Rule also in `AGENTS.md`.
 
 ## Context
 
@@ -317,7 +287,7 @@ Reviewed MiniMax M4's 6 commits (`3742d45` `f48a6ab` `7e6ebe1` `122c7f4` `690bce
 4. **`patchTokenMood()` is a no-op** (its CSS classes were removed); per-guest relationship text (`RELATIONSHIPS[kind].describe()`) is never shown — the accessibility "text list" from the spec is still missing.
 5. **`make stores` is not byte-deterministic** — I confirmed: two rebuilds produced different checksums. Committed `.rl` files are valid; don't treat store diffs as regressions.
 6. Sound has never been heard by a human; confetti frame timing is wall-clock (fine for play, capture a still for the video). Three new OFL fonts are committed with licences; the old `tft-serif-*` files are still shipped + smoke-tested but only used as fallback.
-7. **Docs now stale:** `LOG.md` Commits table/TODO (partially updated above), `DESIGN.md` §4/§6/§7, `FRONTEND_HANDOFF.md` (historical), `VISUAL_IDENTITY.md` art direction (superseded), `GAMEPLAN.md` (pointer added by MiniMax). Query drawer still lists individual rule statements, not the unified `UNION ALL` statement actually run — a nice showcase to add.
+7. **Docs now stale:** `LOG.md` TODO (partially updated since; its commit table was removed on Dec 10), `DESIGN.md` §4/§6/§7, `FRONTEND_HANDOFF.md` (historical), `VISUAL_IDENTITY.md` art direction (superseded), `GAMEPLAN.md` (pointer added by MiniMax). Query drawer still lists individual rule statements, not the unified `UNION ALL` statement actually run — a nice showcase to add.
 
 ---
 
