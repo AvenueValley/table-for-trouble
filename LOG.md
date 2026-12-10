@@ -9,6 +9,13 @@ Evolving document; the design doc (`DESIGN.md`) is the spec, this is the ledger.
 > headless and 105/105 browser checks passing. Submission materials and the
 > hint/planner features remain open. See the "Lobby removal" milestone below
 > for the most recent UI change.
+>
+> **Dec 10, ledger repair (no code changed):** the commit table had drifted
+> from `git log`. The lobby-removal row named `7391e85`, a dangling twin of
+> `3e9b7a1` (same tree, message without the `Assisted-by` trailer); the
+> reachable hash is `3e9b7a1`. The ledger commits and `1291d6f`
+> (first-visit help) were missing from the table and are now listed. Stale
+> "bump to the lobby" wording in the snapshot was corrected.
 
 ## Where we are / what's next (handoff snapshot)
 
@@ -62,10 +69,13 @@ Evolving document; the design doc (`DESIGN.md`) is the spec, this is the ledger.
 
 | Hash | Subject | What |
 | --- | --- | --- |
-| `7391e85` | `feat(ui): remove the unused 'Awaiting seats' lobby; give the board the full width` | Lobby removal milestone (see below). 166 headless + 105 browser. |
+| `2f14094` | `docs(log): record lobby-removal commit in ledger` | Ledger upkeep. |
+| `3e9b7a1` | `feat(ui): remove the unused 'Awaiting seats' lobby; give the board the full width` | Lobby removal milestone (see below). 166 headless + 105 browser. *(The ledger first recorded this as `7391e85`, a dangling twin with the same tree; use `3e9b7a1`.)* |
 | `bc2a365` | `feat(ui): list every unsettled connection in Planner's notes` | Open-notes half of every rule; 166 headless + 104 browser. |
+| `12c6967` | `docs(log): record license commit in ledger` | Ledger upkeep. |
 | `c846594` | `docs: add MIT license (Team Table for Trouble)` | `LICENSE` + `license` field in `package.json`. |
-| `513b554` | `feat(ui): sharpen the wedding reception copy` | Subtitle, incident copy and trait labels; `CANDIDATES.md` records the brainstorm. *(Recent UI work after this commit is included in the `6e8e7b6` handoff; see the snapshot above.)* |
+| `9ee3981` … `1291d6f` | First-visit help and seating polish (2 commits) | `1291d6f`: illustrated help dialog (`?` reopens it, `tft-help-seen`), reception/status strip above the board, "Choose a seat" hint, Hothead SVG mark, dark text on gold badges, drag clears selection. 95 headless + 99 browser at the time. `9ee3981` holds only the screenshots refreshed before that work. |
+| `513b554` | `feat(ui): sharpen the wedding reception copy` | Subtitle, incident copy and trait labels; `CANDIDATES.md` records the brainstorm. |
 | `6e8e7b6` | `docs: AGENTS.md + LOG.md handoff for the next agent` | Previous handoff. |
 | `ba4281f` | `docs(log): record calibration commit in ledger` | Ledger upkeep. |
 | `b72667d` | `feat(game): satisfaction-point score calibration + two easy levels` | User's game-design priorities. 92 headless + 78 browser. See calibration milestone. *(Same tree as a dangling `df34b53` from another session — the other agent re-committed identical content; use `b72667d` as the reachable hash.)* |
@@ -89,7 +99,7 @@ Evolving document; the design doc (`DESIGN.md`) is the spec, this is the ledger.
 
 - **First-visit help:** an illustrated invitation explains seating, ribbons, the reception, and both drama goals. Dismissal is remembered locally; the masthead question mark reopens the invitation without changing the game.
 - **Reception strip:** moved status, start/replay controls, incident and results above the game grid so the main action is visible without scrolling on desktop; status announcements remain separate and focus follows the phase controls.
-- **Selection hint:** says “Choose a seat” rather than “Choose an open seat”; occupied seats can be chosen for a swap or to bump a guest to the lobby.
+- **Selection hint:** says “Choose a seat” rather than “Choose an open seat”; occupied seats can be chosen for a swap. (The lobby was removed on Dec 9, so nothing can be bumped anywhere.)
 - **UI polish:** dragging clears the guest selection on drop or cancel, Hotheads use a hand-drawn SVG anger mark on the board and in the legend, and gold badges and place cards keep dark text in both themes.
 - **Incident copy revised:** the picks from `CANDIDATES.md` and follow-up discussion are in `src/ui/copy.ts`. The same-table wave is now “An Interested Party”; guest traits are Peacemaker, Hothead, and Correspondent. Taking-sides captions no longer guess an ally; the replay shows both trait effects when both apply and shows the Hothead aside when a hothead takes a side. No change to the graph rules or trait enums. Build, type check, lint, 95 headless and 78 browser assertions passed.
 - **Masthead subtitle revised:** “You seat them. They take it personally.” Keeps the player's action up front and makes the guests' reaction the joke. Updated the browser assertion and `VISUAL_REVIEW.md` §0.2.
