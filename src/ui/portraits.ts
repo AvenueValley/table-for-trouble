@@ -14,6 +14,14 @@
 // deterministic and testable headlessly. Colours that must follow the theme
 // are CSS classes (see .pt-* in style.css); only skin/hair/hat tones are
 // inline custom properties.
+//
+// Facial hair follows a gender cue read from the NAME (gen.ts genderCue): a
+// feminine name never gets a beard/mustache, a masculine name may, and an
+// ambiguous name may get either (the small intentional bit of ambiguity). The
+// bride/groom "side" is a wedding-side/party-colour flag, NOT gender, so it is
+// never used to decide facial hair.
+
+import { genderCue } from '../gen.js';
 
 const SKIN = ['#FBE0C8', '#F3CBA5', '#E3AE86', '#C68D66', '#9A6B4B', '#6F4B34'];
 const HAIR = ['#2A1B18', '#4B2F21', '#7B4B2C', '#B5642F', '#DCC08A', '#EBDDB8', '#A3A3A3', '#EFECE6'];
@@ -150,11 +158,13 @@ export function portraitMarkup(seed: string, side: string, traits: readonly stri
   out += '<circle class="pt-skin pt-line thin" cx="11.5" cy="18.5" r="1.9"/><circle class="pt-skin pt-line thin" cx="28.5" cy="18.5" r="1.9"/>';
   out += `<ellipse class="pt-skin pt-line bold" cx="20" cy="17.5" rx="${shape.rx}" ry="${shape.ry}"/>`;
 
-  // --- facial hair ---
+  // --- facial hair (congruent with the name's gender cue) ---
+  const cue = genderCue(seed);
+  const canBeard = cue !== 'fem';
   const facial = r();
-  const bearded = facial < 0.2 && style !== 'long' && style !== 'bob';
+  const bearded = canBeard && facial < 0.2 && style !== 'long' && style !== 'bob';
   if (bearded) out += hair('M12.4 20 Q12.6 26.8 20 27.2 Q27.4 26.8 27.6 20 Q25.6 23.6 20 24 Q14.4 23.6 12.4 20 Z');
-  const mustache = !bearded && facial < 0.34;
+  const mustache = canBeard && !bearded && facial < 0.34;
   if (mustache) out += hair('M15.4 21.4 Q20 19.4 24.6 21.4 Q22.4 22.6 20 21.8 Q17.6 22.6 15.4 21.4 Z');
 
   // --- hair on the near side ---

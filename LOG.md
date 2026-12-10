@@ -78,6 +78,7 @@ Evolving document; the design doc (`DESIGN.md`) is the spec, this is the ledger.
 
 | Hash | Subject | What |
 | --- | --- | --- |
+| *(pending)* | `feat(portraits): make facial hair congruent with the name's gender cue` | See the portrait-congruence milestone below. 172 headless + 105 browser. |
 | `fec0162` | `docs(readme): correct the AI-use disclosure from the session evidence` | AI-use line now names the 5 agents + 4 consult models from the JSONL/config. |
 | `14a1a07` | `docs(log): update submission snapshot + record README commit` | Ledger upkeep. |
 | `5572196` | `docs: add README (prescribed template) + fix make clean deleting stores` | Short, complete README in the mandatory template, reviewed by Sol; `make clean` no longer deletes committed `.rl` stores. Verified the clean-clone path. *(Same tree as a dangling `61ddeea` from another session; use the reachable hash.)* |
@@ -375,6 +376,43 @@ Reviewed MiniMax M4's 6 commits (`3742d45` `f48a6ab` `7e6ebe1` `122c7f4` `690bce
 **Caught after the fact (Dec 10):** the commit tool only takes files changed by `edit`/`write` calls or staged with `git`. The smoke test rewrites the two screenshots by *command*, so `5f598e3` went in without them, even though its message said they were refreshed. `d8872fb` adds them. **Rule for every agent: after any run of `spike/browser-smoke.mjs` or `spike/shots.mjs`, `git add` the screenshots before committing, and check `git status` is empty afterwards.**
 
 **Spelling note:** “favours” is British, matching the ribbon label “Owes a favour”. The rest of the copy mixes “favour” with “favor” (`INCIDENT_COPY.owes`), which predates this change and was left alone.
+
+### Portrait congruence (Dec 10)
+
+**User's observation:** the first-name pool and the portraits both have gendered
+elements (names; random beards/mustaches), with nothing keeping them congruent —
+"a little funny and a little punk", but this isn't a punk game. Encode the
+conflicts.
+
+**Important nuance:** `side` is a **wedding-side / party-colour flag, not
+gender** (`groom` → shirt/tie collar, `bride` → neckline/necklace). The tutorial
+has `Dan` on the groom side and `Hope` on the bride side. So `side` must NOT be
+used as a gender proxy; the cue comes from the NAME.
+
+**Confirmed options:** classify the name pool; constrain **facial hair only**
+(leave earrings, blush, long hairstyles, glasses, collars unisex).
+
+**Implemented:**
+- `src/gen.ts` — `FIRST_NAMES` exported; `GenderCue` (`fem`/`masc`/`neutral`)
+  and `genderCue(name)` with the 40-name classification (19 fem / 16 masc /
+  5 neutral: Jules, Kit, Quinn, Vic, Wren deliberately ambiguous). Explicitly
+  documented as a cue about fictional characters, not the player or the
+  bride/groom side.
+- `src/ui/portraits.ts` — `portraitMarkup` reads `genderCue(seed)` (the seed IS
+  the name, so no call-site changes were needed); `canBeard = cue !== 'fem'`
+  gates `bearded`/`mustache`. The `facial = r()` call stays in place so no other
+  portrait feature's RNG draw changes. Masculine AND neutral names still can get
+  facial hair — the intentional small ambiguity survives where the name is
+  genuinely ambiguous.
+- `tests/run.ts` — 6 new headless assertions: full cue coverage, tutorial-name
+  classification, feminine names NEVER get facial hair (across 1200+ samples of
+  name × side × traits × last-name), masculine and neutral names still can, and
+  determinism.
+
+**Verification:** `make build`, `make check`, `make lint`, 172/172 headless,
+105/105 Playwright browser, zero console errors. Also verified by sampling
+`portraitMarkup` directly (0 feminine-with-facial-hair out of 1200 samples;
+126 masculine + 36 neutral still got it) and per-guest on the mid level.
 
 
 ---

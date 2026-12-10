@@ -16,8 +16,38 @@ function rng(seed: number): () => number {
   };
 }
 
-const FIRST = ['Ada', 'Bea', 'Cleo', 'Dan', 'Eve', 'Fred', 'Gus', 'Hope', 'Iris', 'Jules', 'Kit', 'Lena', 'Milo', 'Nora', 'Otto', 'Pia', 'Quinn', 'Rex', 'Suki', 'Theo', 'Uma', 'Vic', 'Wren', 'Xavi', 'Yara', 'Zed', 'Amara', 'Boris', 'Cora', 'Dmitri', 'Esme', 'Finn', 'Greta', 'Hugo', 'Ines', 'Jonas', 'Kira', 'Liam', 'Maya', 'Nico'];
+/** The first-name pool (exported so tests can assert full cue coverage). */
+export const FIRST_NAMES = ['Ada', 'Bea', 'Cleo', 'Dan', 'Eve', 'Fred', 'Gus', 'Hope', 'Iris', 'Jules', 'Kit', 'Lena', 'Milo', 'Nora', 'Otto', 'Pia', 'Quinn', 'Rex', 'Suki', 'Theo', 'Uma', 'Vic', 'Wren', 'Xavi', 'Yara', 'Zed', 'Amara', 'Boris', 'Cora', 'Dmitri', 'Esme', 'Finn', 'Greta', 'Hugo', 'Ines', 'Jonas', 'Kira', 'Liam', 'Maya', 'Nico'] as const;
+const FIRST = [...FIRST_NAMES];
 const LAST = ['Ash', 'Birch', 'Cedar', 'Dahl', 'Elm', 'Fern', 'Grove', 'Hart', 'Ivy', 'Jade', 'Kerr', 'Lark', 'Moss', 'Noble', 'Oak', 'Pine', 'Quill', 'Reed', 'Sage', 'Thorne', 'Vale', 'Wilde', 'Yew', 'Zinn'];
+
+/**
+ * A gender cue for the FIRST-name pool, used ONLY to keep portrait facial hair
+ * congruent with the name (`src/ui/portraits.ts`). This is a cue about a
+ * fictional character's presentation, NOT about the player, a real person, or
+ * the "bride"/"groom" wedding side (which is a party/colour flag, not gender).
+ * Genuinely ambiguous names stay 'neutral' — the portrait may then draw facial
+ * hair or not, which is the intended small bit of playfulness.
+ */
+export type GenderCue = 'fem' | 'masc' | 'neutral';
+
+const FEM = new Set([
+  'Ada', 'Bea', 'Cleo', 'Eve', 'Hope', 'Iris', 'Lena', 'Nora', 'Pia', 'Suki', 'Uma', 'Yara',
+  'Amara', 'Cora', 'Esme', 'Greta', 'Ines', 'Kira', 'Maya',
+]);
+const MASC = new Set([
+  'Dan', 'Fred', 'Gus', 'Milo', 'Otto', 'Rex', 'Theo', 'Xavi', 'Zed',
+  'Boris', 'Dmitri', 'Finn', 'Hugo', 'Jonas', 'Liam', 'Nico',
+]);
+// Everything else (Jules, Kit, Quinn, Vic, Wren, ...) is deliberately neutral.
+
+/** Gender cue for a first name; unknown names are neutral. */
+export function genderCue(name: string): GenderCue {
+  const first = name.trim().split(/\s+/)[0] ?? '';
+  if (FEM.has(first)) return 'fem';
+  if (MASC.has(first)) return 'masc';
+  return 'neutral';
+}
 const BIOS = [
   'Claims to have invented the group chat.',
   'Once brought a plus-one to a funeral.',

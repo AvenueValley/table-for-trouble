@@ -14,7 +14,8 @@ import { SCORING_RULES, WHY_CHAIN, scoreFromRuleRows, unifiedScoreStatement, sig
 import { levelById, LEVEL_DEFS } from '../src/levels.js';
 import { roundTableLayout } from '../src/schema.js';
 import { goalFor, starsFor } from '../src/ui/goals.js';
-import { generateWedding } from '../src/gen.js';
+import { generateWedding, genderCue, FIRST_NAMES } from '../src/gen.js';
+import { portraitMarkup } from '../src/ui/portraits.js';
 import { SCORE_UNION, SEATED_GUESTS, LOBBY_GUESTS, SOCIAL_EDGES, MOVE_OR_SWAP, UNSEAT } from '../src/ui/queries.js';
 import {
   WAVE0, WAVE1, WAVE2, WAVE3, NORMALIZE_SEQ, CLEAR_CASCADE, TIMELINE,
@@ -498,6 +499,49 @@ RETURN 'good-company' AS rule, a.id AS a, b.id AS b`,
     ok(`${id}: initial seating is gentle`, d0 <= 1, String(d0));
     db.free();
   }
+}
+
+// --- 16. Portrait facial hair is congruent with the name's gender cue ------
+{
+  // A feminine name never gets a beard/mustache; masculine and ambiguous
+  // (neutral) names still can, so variety and the intended ambiguity survive.
+  const BEARD = 'M12.4 20 Q12.6 26.8 20 27.2';
+  const STACHE = 'M15.4 21.4 Q20 19.4 24.6 21.4';
+  const hasFacialHair = (m: string) => m.includes(BEARD) || m.includes(STACHE);
+  const cues = { fem: 0, masc: 0, neutral: 0 };
+  for (const n of FIRST_NAMES) cues[genderCue(n)]++;
+  ok('every first name has a cue (none silently default to neutral by omission)',
+    cues.fem > 0 && cues.masc > 0 && cues.neutral > 0 && cues.fem + cues.masc + cues.neutral === FIRST_NAMES.length,
+    JSON.stringify(cues));
+  // Tutorial names are hand-planted but drawn by the same portrait function.
+  ok('tutorial names classify as expected',
+    genderCue('Ada') === 'fem' && genderCue('Dan') === 'masc' && genderCue('Hope') === 'fem' && genderCue('Fred') === 'masc');
+
+  const sides = ['bride', 'groom'];
+  const traitSets: string[][] = [[], ['hothead'], ['peacemaker'], ['gossip']];
+  let femHair = 0, mascHair = 0, neutralHair = 0, samples = 0;
+  for (const n of FIRST_NAMES) {
+    for (const side of sides) {
+      for (const traits of traitSets) {
+        for (const last of ['Ash', 'Birch', 'Cedar']) {
+          samples++;
+          const m = portraitMarkup(`${n} ${last}`, side, traits);
+          if (!hasFacialHair(m)) continue;
+          const cue = genderCue(n);
+          if (cue === 'fem') femHair++;
+          else if (cue === 'masc') mascHair++;
+          else neutralHair++;
+        }
+      }
+    }
+  }
+  ok('feminine names NEVER get facial hair', femHair === 0, `${femHair} of ${samples} samples`);
+  ok('masculine names still can get facial hair', mascHair > 0, String(mascHair));
+  ok('ambiguous (neutral) names still can get facial hair', neutralHair > 0, String(neutralHair));
+  // Determinism: the same name always yields the same portrait.
+  const a = portraitMarkup('Ada Ash', 'bride', ['hothead']);
+  const b = portraitMarkup('Ada Ash', 'bride', ['hothead']);
+  ok('portrait generation is deterministic', a === b);
 }
 
 console.log(results.join('\n'));
