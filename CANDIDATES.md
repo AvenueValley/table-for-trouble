@@ -2,15 +2,24 @@
 
 The seven replay lines from the copy review, grouped by what they replace. Each section has five initial suggestions, then ten each from Kimi, MiMo, and Qwen4, with their original draft, critique, revision, rating, and rankings. The ratings are the respective models’ judgments, not acceptance decisions. Some drafts intentionally repeat the current line for comparison. To pick a line, give its section, source, and number (e.g. “Debt, Qwen4 #3”).
 
-A later section covers the [masthead subtitle](#subtitle) (Dec 10): twenty candidates from GLM-5.4, none shipped yet.
+**Dec 10, second round (GLM-5.4).** The user asked for a fresh review of every incident message, ten candidates each. Its results are recorded under each section as “GLM-5.4 — <name>”, and the user's picks from that round are what is shipped now; each section's “Current” line was updated to match. The trait names in the suffixes now match the legend (Hothead, Peacemaker, Correspondent).
 
-[Feud](#feud) · [Debt](#debt) · [Taking sides](#taking-sides) · [Spillover](#spillover) · [Grapevine](#grapevine) · [Tempest](#tempest) · [Dove](#dove) · [Wave heading](#wave-heading) · [Subtitle](#subtitle)
+A later section covers the [masthead subtitle](#subtitle) (Dec 10).
 
-**Implementation notes:** `[Table]` and `[T]` are table labels. `[J]` and `[L]` are the joiner and listener; some drafts use `[A]` for either. `[Carrier]` / `[C]` needs a query/renderer change. The debt row doesn’t say who owes whom, and the taking-sides row doesn’t identify the ally. Both trait suffixes can apply to the same spark; the current renderer shows only one and omits the Tempest suffix when a guest joins. Treat dialogue, timing, eyewitness claims, and physical gestures in drafts as narration, not facts supplied by the engine. The exes caption is unchanged and isn’t up for selection. Kimi’s † marks narrated staging; ‡ means the draft needs the carrier’s name.
+[Feud](#feud) · [Exes](#exes) · [Generic fallback](#generic-fallback) · [Debt](#debt) · [Taking sides](#taking-sides) · [Spillover](#spillover) · [Grapevine](#grapevine) · [Tempest](#tempest) · [Dove](#dove) · [Wave heading](#wave-heading) · [Subtitle](#subtitle)
+
+**Implementation notes:** `[Table]` and `[T]` are table labels. `[J]` and `[L]` are the joiner and listener; some drafts use `[A]` for either. `[Carrier]` / `[C]` needs a query/renderer change. The debt row doesn’t say who owes whom, and the taking-sides row doesn’t identify the ally. Both trait suffixes can apply to the same spark. *(When this was written, the renderer showed only one and omitted the Tempest suffix when a guest joined. Since Dec 9 it shows both, and shows the Hothead when a hothead takes a side.)* Treat dialogue, timing, eyewitness claims, and physical gestures in drafts as narration, not facts supplied by the engine. Kimi’s † marks narrated staging; ‡ means the draft needs the carrier’s name.
+
+**What a caption may claim (checked against the engine, Dec 10):** `spike/probe-evidence.mjs` ran every level on the real WASM engine and reported what the graph stores.
+- **Debt direction is not available to the caption.** The graph stores who owes whom, but the incident stores the pair in id order, so a caption must never say “A owes B”.
+- **The ally in a taking-sides incident is always exactly one party**, but the caption is given only the joiner's name.
+- **Spillover and grapevine incidents carry no trait flags.** `WAVE2`/`WAVE3` never write `heated` or `dampened`, so no trait suffix can appear on waves 2 and 3.
+- **The grapevine is not a chain of tellings.** Each wave-3 incident has exactly one carrier (a Correspondent at the source table, not a party) and one listener. No count of tellings is recorded.
+- **“Two tables over” is true wherever the wave fires.** It needs a table that is not `NEAR` the source, which exists on mid (4 tables, a ring) and the showpiece (8 tables) and nowhere else.
 
 ## Feud
 
-**Current:** “At [Table], [A] and [B] turned one careful hello into a very long silence.”
+**Current:** “[A] and [B] agreed on one thing: the chair between them was missing.” *(from this round, Qwen4-style pick; kept by the user on Dec 10)*
 
 **Replace.** “Careful hello” and “very long silence” ask the reader to supply the whole scene. It also ends on the same kind of awkward avoidance the exes line already does better. Give the feud its own joke: one chair too close to an old disagreement.
 
@@ -77,9 +86,92 @@ A later section covers the [masthead subtitle](#subtitle) (Dec 10): twenty candi
 **Top 3:** 1) #1 the careful hello · 2) #8 "Nobody broke it." · 3) #3 "Neither has agreed to be."
 **Winner: #1 — keep the shipped line.** It is the only one that stages an *action* (the careful hello) rather than describing a mood, and it costs the player nothing to read.
 
+### GLM-5.4 — Feud (Dec 10, second round)
+
+Ten more, as “draft / critique / final / rating”. **The user kept the shipped line.**
+
+| # | Draft | Critique | Final | ★ |
+| --- | --- | --- | --- | --- |
+| 1 | Keep the shipped line. | The best structural joke in the set: one shared opinion, and it's about furniture. Only weakness: nothing says *feud*; any awkward pair fits. | **keep** | ★★★★★ |
+| 2 | “[A] and [B] have an old disagreement. Tonight it has a chair.” | Makes the history explicit and gives it a seat. “Tonight it has a chair” slightly implies the feud is a third guest. | “[A] and [B] brought an old disagreement, and it pulled up a chair.” | ★★★★ |
+| 3 | “[A] and [B] sat down. The disagreement stayed standing.” | Punchy personification, no staging invented. | **keep** | ★★★★★ |
+| 4 | “Seated side by side, [A] and [B] discovered a shared interest in the far wall.” | Funny, but it never mentions the feud; it describes any cold pair. | “Seated side by side, [A] and [B] found the one thing they agree on: the far wall.” | ★★★★ |
+| 5 | “[A] and [B] were given one table and asked to share it. Both are sharing it with everyone else.” | True and kind, but the second sentence is a long walk for a small laugh. | “[A] and [B] are sharing a table. Just not with each other.” | ★★★★ |
+| 6 | “The place cards put [A] and [B] together. The place cards have never met them.” | Blames the chart, which is the player. But the player *did* meet them; that's the joke of the whole game. | “The place cards put [A] and [B] side by side, on the strength of the alphabet.” | ★★★ |
+| 7 | “[A] and [B] have not spoken all evening, and both consider this a triumph.” | Very funny; invents silence and a motive. A feud is a stored fact, the silence isn't. | “[A] and [B] have an old disagreement, and neither has updated it.” | ★★★ |
+| 8 | “Nobody at the table remembers what [A] and [B] fell out about. Nobody is asking.” | Warm and true to how feuds work. “Nobody remembers” is a claim about other guests. | “Everyone has forgotten what [A] and [B] fell out about except [A] and [B].” | ★★★★ |
+| 9 | “[A] and [B] are at the same table, being extremely polite about it.” | Accurate, mild, no specific image. | “[A] and [B] are at the same table and have decided to be legendary about it.” | ★★★ |
+| 10 | “Old friends, old falling-out, same table.” | Too clipped; reads as a caption for a photo. | “An old falling-out, two new chairs.” | ★★★ |
+
+**Top 3:** #1 (keep), #3, #2.
+
+
+## Exes
+
+**Current:** “[A] and [B] had moved on. To adjacent seats, as it happens.” *(GLM-5.4 round, Dec 10. It replaced “[A] and [B] shared a table, a bread basket, and absolutely no eye contact.”)*
+
+The first review left the exes caption out. On Dec 10 the user asked for a review of every incident message, then for ten more riffs on “[A] and [B] thought they had moved on.”
+
+### GLM-5.4 — Exes (Dec 10)
+
+**First ten:**
+
+| # | Draft | Critique | Final | ★ |
+| --- | --- | --- | --- | --- |
+| 1 | Keep the shipped line (“shared a table, a bread basket, and absolutely no eye contact”). | The rule of three lands, and “no eye contact” is the only item they didn't share. | **keep** | ★★★★★ |
+| 2 | “[A] and [B] used to date. Now they share a tablecloth.” | Short and painful-sweet. “Used to date” is blunter than the rest of the voice. | “[A] and [B] once shared everything. Tonight, a tablecloth.” | ★★★★ |
+| 3 | “[A] and [B] have history. The seating chart has a sense of humour.” | The chart as prankster is fun but repeats the feud's blame-the-chart move. | “[A] and [B] have history, and the seating chart has a sense of humour about it.” | ★★★ |
+| 4 | “Everything between [A] and [B] is in the past, except the seating.” | Clean, aphoristic, slightly sad. | **keep** | ★★★★★ |
+| 5 | “[A] and [B] agreed the wedding was beautiful. That was the whole conversation.” | Invents dialogue. Charming though. | “[A] and [B] managed one conversation about the flowers. It is not going well.” | ★★★ |
+| 6 | “[A] and [B] were together for two years. They have been at this table for ten minutes.” | Invents a duration. | “However long [A] and [B] were together, this table feels longer.” | ★★★★ |
+| 7 | “[A] and [B] arrived separately, sat together, and regretted the sitting.” | The triple is neat; “regretted” assigns a feeling. | “[A] and [B] arrived separately and are leaving at different times. The table is the only thing they share.” | ★★★ |
+| 8 | “The bread basket between [A] and [B] has never been so interesting.” | Concrete and funny; relies on a prop the scene may not have. | **keep** | ★★★★ |
+| 9 | “[A] and [B] have both moved on. Neither has moved chairs.” | The best turn in the set: “moved on” against “moved chairs”, and the player is the one who can move the chairs. | **keep** | ★★★★★ |
+| 10 | “It's not awkward. Okay, it's a little awkward.” | Wrong voice entirely: the columnist never says “okay”. | “It is not awkward. It is, perhaps, a little awkward.” | ★★ |
+
+**Top 3:** #9, #1 (keep), #4.
+
+**Second ten, riffs on “[A] and [B] thought they had moved on.”** **The user picked #8.**
+
+| # | Draft | Critique | Final | ★ |
+| --- | --- | --- | --- | --- |
+| 1 | “[A] and [B] thought they had moved on. Then they were given the same table.” | Clean, but the second half is flat. | “[A] and [B] thought they had moved on. Then someone seated them together.” | ★★★★ |
+| 2 | “[A] and [B] thought they had moved on. The seating chart had other ideas.” | The chart as a character, which the feud line already does. | “[A] and [B] thought they had moved on. The place cards disagreed.” | ★★★★ |
+| 3 | “[A] and [B] thought they had moved on. They had merely moved tables.” | Best of the set: “moved” three ways, and it is literally what the player did to them. | **keep** | ★★★★★ |
+| 4 | “[A] and [B] thought they had moved on. They had not moved far.” | Good; “not far” is vaguer than “tables”. | **keep** | ★★★★ |
+| 5 | “[A] and [B] thought they had moved on. It turns out you can move on and still be seated next to it.” | True and funny, but long and clunky by the end. | “You can move on, [A] and [B] find, and still be seated beside it.” | ★★★ |
+| 6 | “[A] and [B] thought they had moved on. Nobody told the seating chart.” | Same chart joke again. | “[A] and [B] thought they had moved on. Nobody told the venue.” | ★★★ |
+| 7 | “[A] and [B] thought they had moved on. They are now one chair apart from their past.” | Poetic; overwrought for the voice. | “[A] and [B] thought they had moved on. Their past has the next chair.” | ★★★★ |
+| 8 | “[A] and [B] thought they had moved on, and they had, to adjacent seats.” | The aside lands well; grammar slightly crooked. | “[A] and [B] had moved on. To adjacent seats, as it happens.” | ★★★★ |
+| 9 | “[A] and [B] thought they had moved on. They are both being very mature about the bread.” | Funny callback to the old line's bread basket; “very mature” is a little smug. | “[A] and [B] thought they had moved on. Both are being extremely mature about the bread basket.” | ★★★★ |
+| 10 | “[A] and [B] thought they had moved on. Moving on did not include a seating plan.” | Good logic, weaker rhythm. | “[A] and [B] thought they had moved on. It had not occurred to either of them that this involved chairs.” | ★★★ |
+
+**Top 3:** #3, #1, #8. **Shipped: #8**, the user's pick, which drops the repetition of “thought they had”.
+
+## Generic fallback
+
+**Current:** “[A] and [B] have history and, as of tonight, adjacent chairs.” *(GLM-5.4 round, Dec 10, the user's pick. It replaced “At [Table], [A] and [B] have been seated side by side. A remarkably formal hello follows.”)*
+
+Reached only for a relationship kind the captions don't name. Nothing reaches it today, so it is insurance.
+
+| # | Draft | Critique | Final | ★ |
+| --- | --- | --- | --- | --- |
+| 1 | Keep the shipped line. | Fine, but “remarkably formal” is doing a lot of work for a line that never shows. | **keep** | ★★★ |
+| 2 | “[A] and [B] are side by side at [Table], and both are being very grown up about it.” | “Grown up” is warmer than “formal”. | **keep** | ★★★★ |
+| 3 | “[A] and [B], side by side at [Table]. The table wishes them luck.” | Table-as-onlooker; fits, since every table has bystanders. | **keep** | ★★★★ |
+| 4 | “[A] and [B] have history and, as of tonight, adjacent chairs.” | Clean, and true of any kind. | **keep** | ★★★★ |
+| 5 | “[A] and [B] are seated together. We will know more by dessert.” | Columnist's tease; promises a later fact. | “[A] and [B] are seated together. Ask again by dessert.” | ★★★ |
+| 6 | “[A] and [B]: one table, two histories, no comment.” | Newspaper-y but choppy. | “[A] and [B] share a table tonight. This column has no further comment.” | ★★★ |
+| 7 | “Side by side at [Table], [A] and [B] are observing the strictest of truces.” | Good; “truce” edges toward conflict language the voice avoids. | “Side by side at [Table], [A] and [B] are observing a truce of impressive strictness.” | ★★★ |
+| 8 | “[A] and [B] were seated side by side. Someone will be hearing about this.” | Vague threat; unkind. | “[A] and [B] were seated side by side. Someone will be hearing about this, and it may be this column.” | ★★★ |
+| 9 | “[A] and [B] have a past, and now a table in common.” | Short, neutral, safe. | **keep** | ★★★★ |
+| 10 | “At [Table], [A] and [B] said hello. It was a model hello. It will not be repeated.” | Rhythmic and funny. | **keep** | ★★★★ |
+
+**Top 3:** #4, #9, #10. **Shipped: #4**, the user's pick.
+
 ## Debt
 
-**Current:** “At [Table], [A] found [B] precisely the person they had hoped to avoid.”
+**Current:** “The favour between [A] and [B] has been promoted from ‘someday’ to ‘between courses.’” *(Qwen4 #3 from this round; kept by the user on Dec 10, with “favor” corrected to “favour” to match the ribbon label)*
 
 **Replace.** This could describe any conflict, and the code orders the two guests by ID, not by who owes whom. The alternatives make the debt the joke without guessing its direction or assuming it’s money.
 
@@ -146,9 +238,31 @@ A later section covers the [masthead subtitle](#subtitle) (Dec 10): twenty candi
 **Top 3:** 1) #3 "promoted from someday to between courses" · 2) #7 "within speaking distance and still unopened" · 3) #4 "seated together. The favour is not."
 **Winner: #3.** It names the mechanic (a favour, unresolved), assumes no roles, and the punchline *is* the game: the chart promoted a private debt to a public appointment.
 
+### GLM-5.4 — Debt (Dec 10, second round)
+
+**Constraint:** the direction is not available to the caption, so no candidate may say who owes whom. **The user kept the line, with “favor” corrected to “favour”.**
+
+| # | Draft | Critique | Final | ★ |
+| --- | --- | --- | --- | --- |
+| 1 | Keep the shipped line. | Sharp and direction-free. “Promoted” is boardroom vocabulary in a voice that otherwise says “favour” and “place cards”. | **keep** | ★★★★ |
+| 2 | “[A] and [B] are joined at dinner by an old favour.” | Quietly funny third-guest joke, no direction. | “[A] and [B] are joined at dinner by one outstanding favour.” | ★★★★★ |
+| 3 | “There is a favour between [A] and [B], and it has just been seated.” | The favour-as-guest joke again, more explicit. | “There is an unpaid favour between [A] and [B], and tonight it has a seat.” | ★★★★ |
+| 4 | “[A] and [B] have something to discuss. Neither is discussing it.” | Perfectly direction-free, very true. | **keep** | ★★★★ |
+| 5 | “One of [A] and [B] owes the other. The bread arrives first.” | Says “one of”, which is honest, and the bread line is good comic timing. | “One of them owes the other. The bread has arrived to give them something to do.” | ★★★★ |
+| 6 | “A favour between [A] and [B] is now within reach of the starter course.” | Muddled distances. | “The favour between [A] and [B] has been moved up: it is now between the soup and the toast.” | ★★★ |
+| 7 | “[A] and [B] are being exceptionally gracious to each other.” | Dry and true, but gives no hint of a debt. | “[A] and [B] are being exceptionally gracious to each other, which is how you can tell.” | ★★★★ |
+| 8 | “Someday, [A] and [B] will settle up. Tonight they settle for neighbouring chairs.” | The settle / settle pun works. | **keep** | ★★★★ |
+| 9 | “[A] and [B] have an arrangement. It is not the seating kind.” | Too cryptic. | “[A] and [B] have an understanding. It is not the seating kind.” | ★★★ |
+| 10 | “The favour between [A] and [B] was due someday. Someday has a table number.” | Strong; the abstraction getting a table number is the game's own joke. | **keep** | ★★★★★ |
+
+**Top 3:** #10, #2, #8.
+
+**Not a copy problem, found during this round:** debt is not in the scoring rules. A player gets no warning in Planner's notes that two people with a debt are seated together; it surfaces only as a spark at the reception. Feuds and exes each have an “apart” rule. Logged in `LOG.md`.
+
+
 ## Taking sides
 
-**Current:** “Word of the trouble at [Table] reached [A], who took [B]’s side.”
+**Current:** “[A] has decided this is their business now.” *(GLM-5.4 round, Dec 10: replaced “At [Table], [A] took a side and turned the argument into a group project.”, which was Kimi #3 from this round)*
 
 **Replace.** The joiner is already at this table, and the stored second name is not necessarily the ally. The fallback “who took notice” understates what happened. The five options avoid guessing which guest they backed.
 
@@ -215,9 +329,31 @@ A later section covers the [masthead subtitle](#subtitle) (Dec 10): twenty candi
 **Top 3:** 1) #2 "without hearing the beginning of it" · 2) #8 "arranged the table accordingly" · 3) #9 "most invested bystander"
 **Winner: #2.** It turns the engine's limitation (the joiner only ever receives an incident) into the joke, and it's the one line that makes a *good* seating outcome still generate a beat.
 
+### GLM-5.4 — Taking sides (Dec 10, second round)
+
+**Constraint:** only the joiner's name is given; the ally must not be named or guessed. **The user picked #6.**
+
+| # | Draft | Critique | Final | ★ |
+| --- | --- | --- | --- | --- |
+| 1 | Keep the shipped line (“turned the argument into a group project”). | “Group project” is a strong, modern laugh. It may read as office/school slang beside “place cards”. | **keep** | ★★★★ |
+| 2 | “[A] was not part of this. [A] is now part of this.” | Blunt and very funny. | “[A] was not in this conversation. [A] is now in this conversation.” | ★★★★★ |
+| 3 | “[A] joined the argument without being asked, which is the fastest way to join.” | Good observation, long. | “[A] joined in uninvited, which is the traditional way.” | ★★★★ |
+| 4 | “Loyalty has a seat at [Table], and today it's [A]'s.” | Elegant; names loyalty, the real mechanic (friend/family link). | **keep** | ★★★★ |
+| 5 | “[A] heard both sides and picked one immediately.” | Good; “heard both sides” invents deliberation. | “[A] was given both sides and needed neither.” | ★★★★ |
+| 6 | “[A] has decided this is their business now.” | The cleanest statement of the mechanic. | **keep** | ★★★★★ |
+| 7 | “The argument at [Table] gained a member.” | Dry, a little flat. | “The disagreement at [Table] has taken on a member.” | ★★★ |
+| 8 | “[A] came to [Table] for the canapés and stayed for the dispute.” | Funny; invents a motive and canapés. | “[A] came for the reception and stayed for the disagreement.” | ★★★ |
+| 9 | “Blood is thicker than seating charts.” | Great proverb twist, but the link may be friendship, not family. | “Loyalty, it turns out, reads the seating chart differently.” | ★★★ |
+| 10 | “[A] took a side with the confidence of someone who had always had one.” | Good beat. | **keep** | ★★★★ |
+
+**Top 3:** #6, #2, #4.
+
+**Shipped: #6.** It no longer names the table; the beat card shows the table in its footer, so nothing is lost on screen.
+
+
 ## Spillover
 
-**Current:** “By dessert, the seating at [Table] was still the subject of conversation.”
+**Current:** “The argument next door picked up [A].” *(shipped before this review and kept by the user on Dec 10, after a second round of ten)*
 
 **Replace.** “Still” makes it sound as if the same table kept talking. This is the moment the trouble **reaches another table** and pulls in a specific person. That’s the game’s premise paying off; the caption should make it visible.
 
@@ -284,9 +420,29 @@ A later section covers the [masthead subtitle](#subtitle) (Dec 10): twenty candi
 **Top 3:** 1) #9 "Nobody seated [J] for this." · 2) #5 "in some detail, and with feeling" · 3) #8 "somebody who remembers it differently"
 **Winner: #9.** It's the only candidate that makes the *mechanic* the punchline while staying kind, and it's two sentences — which matters when it lands on a dimmed board.
 
+### GLM-5.4 — Spillover (Dec 10, second round)
+
+**Constraint:** the joiner is at a neighbouring table, linked to someone involved. The caption gets only the joiner's name. **The user kept the shipped line.**
+
+| # | Draft | Critique | Final | ★ |
+| --- | --- | --- | --- | --- |
+| 1 | Keep the shipped line. | Short, active, and “picked up” suggests both hitching a ride and being recruited. It omits that [A] is at another table, which is the whole wave. | **keep** | ★★★★ |
+| 2 | “[A] was at the next table. That turned out not to be far enough.” | Makes the distance the joke; the game's thesis in one line. | **keep** | ★★★★★ |
+| 3 | “[A] had a perfectly good table of their own. They have left it, socially.” | Good; “left it socially” is a slightly odd construction. | “[A] has a perfectly good table of their own, and has left it in spirit.” | ★★★★ |
+| 4 | “Trouble travels. It has just reached [A].” | Punchy, generic. | “Trouble travels one table at a time. It has just reached [A].” | ★★★★ |
+| 5 | “[A] heard something familiar at the next table and went to look.” | “Went to look” implies standing up; the guest stays seated. | “[A] heard something familiar at the next table and has stopped eating.” | ★★★★ |
+| 6 | “The next table's disagreement has acquired a long-distance supporter.” | Funny and accurate. Slightly long. | “The next table's disagreement has found a long-distance supporter in [A].” | ★★★★ |
+| 7 | “[A] is now involved in a conversation they were not seated for.” | The best line in this set: “not seated for” is the game's whole premise. | **keep** | ★★★★★ |
+| 8 | “[A] came to a wedding and is now attending a dispute.” | Neat contrast. | “[A] came to a wedding and is now attending a difference of opinion.” | ★★★ |
+| 9 | “Geography was never going to be enough.” | True, aphoristic, and no name. | “[A] is a whole table away, which turns out to be no distance at all.” | ★★★★ |
+| 10 | “The place cards kept [A] at the next table. The conversation did not respect the place cards.” | Right idea, too many words. | “The place cards put [A] a table away. The conversation has declined to notice.” | ★★★★ |
+
+**Top 3:** #7, #2, #1 (keep).
+
+
 ## Grapevine
 
-**Current:** “The grapevine did its work: by the coffee, [A] at [Table] had heard all about it.”
+**Current:** “[A] was two tables away and minding their own business. That has been corrected.” *(GLM-5.4 round, Dec 10: replaced “Two tables over, [A] knew everything third-hand, and in great detail.”, which claimed a count of tellings the engine never records)*
 
 **Replace.** The existing line skips the most interesting fact: the story travels two tables. The first two options need the recorded carrier’s name exposed to the renderer.
 
@@ -353,9 +509,31 @@ A later section covers the [masthead subtitle](#subtitle) (Dec 10): twenty candi
 **Top 3:** 1) #2 "nobody at [T] witnessed" · 2) #8 "one person who should have been eating dessert" · 3) #4 "one very talkative chair"
 **Winner: #2.** It carries the whole two-hop fact *and* the hearsay joke, needs no query change, and "nobody at [T] witnessed" is the honest admission the spec's honesty gates ask for.
 
+### GLM-5.4 — Grapevine (Dec 10, second round)
+
+**Constraint:** the listener is two tables from where it happened and heard it second-hand. **Not claimable:** how many people it passed through, that the story changed, or what the listener now believes. The engine records one carrier and one listener per incident. **The user asked for takes on the game of telephone and picked #5.**
+
+| # | Draft | Critique | Final | ★ |
+| --- | --- | --- | --- | --- |
+| 1 | “Two tables away, [A] heard it through a Correspondent, minus a few details.” | “Minus a few details” claims the story changed. | “Two tables away, [A] has it from a Correspondent, and is not asking questions.” | ★★★★ |
+| 2 | “The story reached [A] two tables away. It has not been improved, only abbreviated.” | Funny, but asserts an edit to the story. | “The story reached [A] two tables away. It has lost nothing in the telling, which is the worrying part.” | ★★★★ |
+| 3 | “[A] has heard the whole thing second-hand and has already picked a favourite.” | Excellent: gossip's real effect. “Picked a favourite” claims an opinion, which is fair as narration. | **keep** | ★★★★★ |
+| 4 | “It is a small reception. [A], two tables over, has already heard.” | Neat and safe. | “It is a small reception. [A], two tables along, has heard the lot.” | ★★★★ |
+| 5 | “[A] was two tables away and minding their own business. That has been corrected.” | Very funny and kind. | **keep** | ★★★★★ |
+| 6 | “By the time it reached [A], it had crossed two tables and one Correspondent.” | Accurate to the stored evidence. | **keep** | ★★★★ |
+| 7 | “[A] heard it from someone who heard it, which is how [A] likes to hear things.” | The telephone shape in one line; the last clause is a character claim. | “[A] heard it from someone who heard it. [A] has no complaints about the arrangement.” | ★★★ |
+| 8 | “Nobody told [A] directly. [A] knows anyway.” | The cleanest statement of the wave. | “Nobody told [A] directly. [A] knows anyway, and in some detail.” | ★★★★★ |
+| 9 | “The seating chart put two tables between [A] and the trouble. The trouble was not fooled.” | Blames the chart again; “not fooled” is odd. | “Two tables stand between [A] and the trouble. They have not held.” | ★★★ |
+| 10 | “[A], two tables over, has the story and a strong opinion about people they have not spoken to.” | Sharp and true, slightly long. | “[A], two tables over, has the story and firm views on everyone in it.” | ★★★★ |
+
+**Top 3:** #8, #3, #5. **Shipped: #5**, the user's pick. **Wave heading shipped with it:** “Two Tables Over” (see Wave heading).
+
+**Correction to the first round's notes:** several drafts above assume a relay. The graph records none: the carrier is a bystander with the gossip trait, and the listener is two hops from the source.
+
+
 ## Tempest
 
-**Current:** “A Tempest was involved, and it showed.”
+**Current:** “A Hothead has turned this up a notch.” *(GLM-5.4 round, Dec 10: replaced “Add a hothead and watch it fizz.”, an instruction to the player, with a drink metaphor and a lower-case trait name)*
 
 **Replace.** “It showed” makes the player guess what the trait did. The line should work whether the Tempest started the trouble or joined it.
 
@@ -422,9 +600,29 @@ A later section covers the [masthead subtitle](#subtitle) (Dec 10): twenty candi
 **Top 3:** 1) #8 "which explains the volume" · 2) #4 "the drama arrived early" · 3) #5 "never going to be a quiet one"
 **Winner: #8.** It's the only suffix that adds information (a cause) without restating a number, a table, or the mechanic — and it reads as a society columnist's aside rather than a rules note.
 
+### GLM-5.4 — Tempest (Dec 10, second round)
+
+The trait is called **Hothead** in the legend, and these suffixes use that name. **Constraint:** fires on waves 0 and 1. On wave 0 the Hothead is one of the two parties; on wave 1 it is the joiner. The caption is not told which. **The user picked #4.**
+
+| # | Draft | Critique | Final | ★ |
+| --- | --- | --- | --- | --- |
+| 1 | Keep the shipped line (“Add a hothead and watch it fizz.”). | An instruction to the player in a line that is otherwise an observation. “Hothead” lower case ignores the legend's capitalised trait. “Fizz” is a drink metaphor in a game with an alcohol rule. | replace | ★★ |
+| 2 | “A Hothead was involved, and it shows.” | Honest about both cases; a little flat. | “A Hothead was involved. It shows.” | ★★★ |
+| 3 | “A Hothead was present, which explains the volume.” | Good; “volume” implies noise, which a cold silence wouldn't have. | “A Hothead was involved, which explains the intensity.” | ★★★★ |
+| 4 | “A Hothead has turned this up a notch.” | Clear mechanic in plain words. | **keep** | ★★★★ |
+| 5 | “A Hothead is making this a bigger occasion than it needed to be.” | Kind: blames the temperament, not the guest. | **keep** | ★★★★ |
+| 6 | “There is a Hothead in this, and they are giving it their all.” | Funny, affectionate. | **keep** | ★★★★ |
+| 7 | “A Hothead was involved. The evening will hear about it.” | Good, faintly threatening. | “A Hothead was involved, and the evening will be hearing about it.” | ★★★★ |
+| 8 | “A Hothead has added emphasis the occasion did not require.” | Very in-voice: wit in the observation. | **keep** | ★★★★★ |
+| 9 | “One of the parties is a Hothead. Naturally, it escalated.” | Wrong for wave 1, where it's the joiner. | drop | ★ |
+| 10 | “A Hothead contributed the exclamation mark.” | Perfect for a columnist's suffix, short, composable with the Peacemaker line. | **keep** | ★★★★★ |
+
+**Top 3:** #10, #8, #5. **Shipped: #4**, the user's pick.
+
+
 ## Dove
 
-**Current:** “A Dove nearby kept the temperature down.”
+**Current:** “A Peacemaker in the next chair took the edge off it.” *(GLM-5.4 round, Dec 10: replaced “A peacemaker in the next chair kept it from becoming an occasion.”)*
 
 **Replace.** The metaphor is familiar, but “nearby” hides the seating clue: the Dove was in a neighbouring chair. And the Dove softens the incident, rather than necessarily preventing it.
 
@@ -491,6 +689,26 @@ A later section covers the [masthead subtitle](#subtitle) (Dec 10): twenty candi
 **Top 3:** 1) #6 "a shorter one than it might have been" · 2) #2 "had the next chair, and used it well" · 3) #5 "the closest thing a reception has to a chaperone"
 **Winner: #6.** It's the only candidate that is simultaneously funny, kind, and *exact* about the mechanic — the incident still happened, it was simply shorter. It also rhymes with the winning feud line without repeating it.
 
+### GLM-5.4 — Dove (Dec 10, second round)
+
+The trait is called **Peacemaker** in the legend, and this suffix uses that name. **Constraint:** wave 0 only. The Peacemaker sits next to one party and is not a party. The incident still happened; it was reduced by one. **The user picked #2.**
+
+| # | Draft | Critique | Final | ★ |
+| --- | --- | --- | --- | --- |
+| 1 | Keep the shipped line (“A peacemaker in the next chair kept it from becoming an occasion.”). | Good and true. Lower-case “peacemaker”. | revise | ★★★ |
+| 2 | “A Peacemaker in the next chair took the edge off it.” | Natural and accurate. | **keep** | ★★★★ |
+| 3 | “A Peacemaker had the next chair, and used it.” | Short, a touch cryptic. | “A Peacemaker had the next chair, and used it well.” | ★★★★ |
+| 4 | “A Peacemaker nearby found a softer adjective for the story.” | Columnist's joke, matches the trait's name nicely. | “A Peacemaker nearby has found a softer adjective for this.” | ★★★★★ |
+| 5 | “The incident happened. A Peacemaker saw that it happened quietly.” | Exactly the mechanic: not prevented, dampened. | **keep** | ★★★★★ |
+| 6 | “A Peacemaker one chair along kept the volume down.” | Clear; “volume” again assumes noise. | “A Peacemaker one chair along kept it to a murmur.” | ★★★ |
+| 7 | “A Peacemaker next door made it a smaller matter than it promised to be.” | True, long. | “A Peacemaker next door made this a smaller matter than it promised.” | ★★★★ |
+| 8 | “A Peacemaker was on hand. The evening is grateful.” | Warm, but vague about what was done. | “A Peacemaker was on hand, and the evening is grateful.” | ★★★ |
+| 9 | “Thanks to a Peacemaker, this was an incident and not a scene.” | Draws the exact distinction the game makes. | **keep** | ★★★★ |
+| 10 | “A Peacemaker in the next chair suggested everyone finish their soup.” | Funny, but invents an action and soup. | “A Peacemaker in the next chair suggested, gently, that everyone eat.” | ★★★ |
+
+**Top 3:** #5, #4, #2. **Shipped: #2**, the user's pick.
+
+
 ## Wave heading
 
 The initial review also proposed five alternatives to **The Tables Take Sides**. This beat still takes place at one table.
@@ -500,6 +718,27 @@ The initial review also proposed five alternatives to **The Tables Take Sides**.
 3. The Table Weighs In
 4. No Longer Between Two Guests
 5. An Interested Party
+
+### GLM-5.4 — Wave headings (Dec 10, second round)
+
+The headings are labels, shown above every caption in their wave. The first round covered only wave 1. **The user kept waves 0 and 1 and picked #6, #8 and #9 for waves 2 and 3.** Since #8 and #9 were both for wave 3, the user chose **#9, “Two Tables Over”**, for being mechanically clear.
+
+| # | Draft | Critique | Final | ★ |
+| --- | --- | --- | --- | --- |
+| 1 | Keep all four shipped headings. | Wave 2's label overclaims: “everyone knows” is the grapevine's job, which is wave 3. Wave 3 names “The Grapevine”, but the trait is now called the Correspondent. | revise 2 and 3 | ★★★ |
+| 2 | Wave 0: “The First Icy Toast”. | Already good. | **keep** | ★★★★★ |
+| 3 | Wave 0 alt: “Where It Starts”. | Plainer; loses the voice. | keep original | ★★★ |
+| 4 | Wave 1: “An Interested Party”. | Elegant and precise. | **keep** | ★★★★★ |
+| 5 | Wave 1 alt: “The Table Weighs In”. | Good but suggests the whole table; it's one guest. | keep original | ★★★ |
+| 6 | Wave 2: “By Dessert, Everyone Knows”. | Overclaims. Spillover reaches one guest at one neighbouring table. | “The Next Table Notices” | ★★★★★ |
+| 7 | Wave 2 alt: “One Table Over”. | Accurate, a little dry. | “Trouble Finds the Next Table” | ★★★★ |
+| 8 | Wave 3: “The Grapevine Works Overtime”. | Fun, but “grapevine” was the old trait name. | “The Correspondents Are Busy” | ★★★★ |
+| 9 | Wave 3 alt: “Two Tables Over”. | True wherever the wave happens (it needs a table that is not next to the source), and it matches the Correspondent's mechanic text in the legend. | “Two Tables Over” | ★★★★ |
+| 10 | Wave 3 alt: “By the Coffee”. | Timeline joke, but wave 2 already used dessert. | keep original | ★★★ |
+
+**Shipped:** “The First Icy Toast” · “An Interested Party” · “The Next Table Notices” · “Two Tables Over”.
+
+Nothing in the code compares a heading's text; `WAVE_LABELS` is looked up by number and displayed, so renaming is safe.
 
 ## Subtitle
 

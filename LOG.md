@@ -5,11 +5,14 @@ Evolving document; the design doc (`DESIGN.md`) is the spec, this is the ledger.
 
 > **HANDOFF (Dec 10, latest):** the user is continuing with another agent.
 > Read `AGENTS.md`, then the snapshot and TODO below. At the last verification
-> (the open-halves complement fix) `make build`, `make check`, `make lint`,
+> (the incident-copy second round) `make build`, `make check`, `make lint`,
 > **310/310** headless and **105/105** browser checks passed. Submission
-> materials and the hint/planner features remain open. See the open-notes
-> milestone's Dec 10 correction for the most recent change, and the TODO for
-> the masthead defect found at tablet width.
+> materials and the hint/planner features remain open. See the incident-copy
+> milestone below for the most recent change, and the TODO for the debt
+> rule that is missing and the masthead defect found at tablet width.
+>
+> **Earlier handoff (Dec 10, open-halves fix)**, kept for the record: the
+> same counts passed on the open-halves complement fix.
 >
 > **Earlier handoff (Dec 10, pre-fix)**, kept for the record: GLM-5.4 reported
 > `make build`, `make check`, `make lint`, 166/166 headless and 105/105 browser
@@ -124,7 +127,8 @@ Evolving document; the design doc (`DESIGN.md`) is the spec, this is the ledger.
 - **Reception strip:** moved status, start/replay controls, incident and results above the game grid so the main action is visible without scrolling on desktop; status announcements remain separate and focus follows the phase controls.
 - **Selection hint:** says “Choose a seat” rather than “Choose an open seat”; occupied seats can be chosen for a swap. (The lobby was removed on Dec 9, so nothing can be bumped anywhere.)
 - **UI polish:** dragging clears the guest selection on drop or cancel, Hotheads use a hand-drawn SVG anger mark on the board and in the legend, and gold badges and place cards keep dark text in both themes.
-- **Incident copy revised:** the picks from `CANDIDATES.md` and follow-up discussion are in `src/ui/copy.ts`. The same-table wave is now “An Interested Party”; guest traits are Peacemaker, Hothead, and Correspondent. Taking-sides captions no longer guess an ally; the replay shows both trait effects when both apply and shows the Hothead aside when a hothead takes a side. No change to the graph rules or trait enums. Build, type check, lint, 95 headless and 78 browser assertions passed.
+- **Incident copy revised (first round):** the picks from `CANDIDATES.md` and follow-up discussion are in `src/ui/copy.ts`. The same-table wave is now “An Interested Party”; guest traits are Peacemaker, Hothead, and Correspondent. Taking-sides captions no longer guess an ally; the replay shows both trait effects when both apply and shows the Hothead aside when a hothead takes a side. No change to the graph rules or trait enums. Build, type check, lint, 95 headless and 78 browser assertions passed.
+- **Incident copy revised (second round, Dec 10):** every incident message reviewed with ten candidates each, then a second round for exes and the grapevine. Seven of nine lines and two of four wave headings changed; the trait suffixes now use the legend's names. See the milestone below. Candidates: `CANDIDATES.md`, the “GLM-5.4” subsections.
 - **Masthead subtitle revised:** “You seat them. They take it personally.” Keeps the player's action up front and makes the guests' reaction the joke. Updated the browser assertion and `VISUAL_REVIEW.md` §0.2. **Superseded Dec 10** by “A seating-chart game about exes, feuds, and favours.” — see the milestone below.
 - **Score calibration + easy levels DONE (Dec 9):** user's top game-design priorities. Rewrote `SCORING_RULES` as **satisfaction points** (all positive; a rule fires only when a satisfiable constraint is satisfied), so **calm Seating score has a 0 floor and a perfect arrangement = max positive**. Removed the unfair `stranded` penalty (5 of 8 tutorial guests have NO friend/family — an impossible penalty) → replaced by satisfiable-only `has-company`. "Let It Burn" **inverts the sign** (`signedScore`) so the same number counts down from zero. Added **two easy levels** (Garden Party · 10 = seed 30, Small Reception · 12 = seed 36) between tutorial and mid, chosen by a difficulty search with verified reachable zero-drama arrangements. Canonical `LEVEL_DEFS` in `levels.ts` shared by UI + store builder. 92 headless + 78 browser tests green. See the calibration section below.
 - **Visual review DONE (MiniMax M4, Dec 8):** the user invited an external agent (MiniMax M4) with high-level direction to revise the visuals. Result: **"The Toy Reception"** — chunky Sims/Worms/Angry-Birds-inspired game-like identity (sunburst + bunting masthead, fat outlined logo, HUD with score gem/drama meter/stars/Let-It-Burn toggle, toy tablecloths, generated character portraits, satin ribbons with ink under-strokes, +/− note cards, synthesized sound off-by-default, confetti on win). Design record: `VISUAL_REVIEW.md` (supersedes `VISUAL_IDENTITY.md` art direction; voice rules stand); lessons: `HANDOFF_NOTES.md`. **MiniMax ALSO implemented Bet 1/3/4**: unified `CALL {…} UNION ALL` live score derived from `SCORING_RULES`, traits wired into waves (incl. new WAVE3 Grapevine), proximity-based `NEAR`, goals/stars (`goals.ts`). See the review section below. `VISUAL_IDENTITY.md` art direction + `FRONTEND_HANDOFF.md` are now historical.
@@ -428,6 +432,42 @@ used as a gender proxy; the cue comes from the NAME.
 `portraitMarkup` directly (0 feminine-with-facial-hair out of 1200 samples;
 126 masculine + 36 neutral still got it) and per-guest on the mid level.
 
+### Incident copy, second round (Dec 10)
+
+**User's request:** review every incident message (for example “[A] and [B] shared a table, a bread basket, and absolutely no eye contact.”), with ten replacements for each: generate, critique, revise, rate, pick a top three. Keeping the existing message was allowed. A second round followed for the exes line (ten riffs on “[A] and [B] thought they had moved on.”) and for the grapevine (takes on the game of telephone).
+
+**Evidence first.** Before writing any candidate, GLM-5.4 ran `spike/probe-evidence.mjs`: every level seeded on the real WASM engine, the cascade run on its starting seating, and the graph queried for what each caption can honestly claim. Findings that shaped the copy:
+- **Debt direction is not available to a caption.** The graph stores who owes whom, but the incident stores the pair in id order. In the one real debt incident (easy-1) the graph says Bea Ivy owes Greta Reed and the pair is stored (Greta, Bea). Every candidate therefore avoids naming a debtor.
+- **The grapevine is not a chain of tellings.** Each wave-3 incident has one carrier (a Correspondent at the source table, not a party) and one listener two tables away. No count of tellings is recorded, so “third-hand” was an unsupported claim.
+- **Spillover and grapevine incidents carry no trait flags.** `WAVE2` and `WAVE3` never write `heated` or `dampened`, so no trait suffix can appear on those waves. The early `return` in `incidentCaption()` is not hiding anything.
+- **The trait suffixes used names the legend no longer shows** (“a hothead”, “a peacemaker”), and “Add a hothead and watch it fizz.” read as an instruction to the player, with a drink metaphor in a game that has an alcohol rule.
+
+**Decisions (the user's):**
+
+| Message | Was | Now |
+| --- | --- | --- |
+| Feud | “A and B agreed on one thing: the chair between them was missing.” | **kept** |
+| Exes | “shared a table, a bread basket, and absolutely no eye contact.” | “A and B had moved on. To adjacent seats, as it happens.” |
+| Debt | “The favor between A and B has been promoted…” | **kept**, “favor” → “favour” |
+| Generic fallback | “At Table, A and B have been seated side by side. A remarkably formal hello follows.” | “A and B have history and, as of tonight, adjacent chairs.” |
+| Taking sides | “At Table, A took a side and turned the argument into a group project.” | “A has decided this is their business now.” |
+| Spillover | “The argument next door picked up A.” | **kept** |
+| Grapevine | “Two tables over, A knew everything third-hand, and in great detail.” | “A was two tables away and minding their own business. That has been corrected.” |
+| Hothead suffix | “Add a hothead and watch it fizz.” | “A Hothead has turned this up a notch.” |
+| Peacemaker suffix | “A peacemaker in the next chair kept it from becoming an occasion.” | “A Peacemaker in the next chair took the edge off it.” |
+| Wave 0 | “The First Icy Toast” | **kept** |
+| Wave 1 | “An Interested Party” | **kept** |
+| Wave 2 | “By Dessert, Everyone Knows” | “The Next Table Notices” |
+| Wave 3 | “The Grapevine Works Overtime” | “Two Tables Over” |
+
+The user chose “Two Tables Over” over “The Correspondents Are Busy” because it is mechanically clear; it matches the Correspondent's mechanic text in the legend word for word. For the subtitle the user chose descriptive over witty; for the incident lines they chose wit, since the masthead now carries the explanation.
+
+**Changed:** `src/ui/copy.ts` (`WAVE_LABELS`, `INCIDENT_COPY`); `src/ui/cascade.ts` (the `adjacent` and `takingSides` templates no longer take a table, so the unused parameter was removed from the templates and both call sites); `tests/run.ts` (three assertions quote caption text verbatim and were updated to the new strings, keeping each one's purpose); `CANDIDATES.md` (both rounds recorded under “GLM-5.4” in each section, a new Exes section, and every section's “Current” line corrected).
+
+**Not changed, and logged as open:** debt has no rule in `SCORING_RULES`, so a player gets no warning in Planner's notes when two people with a debt sit together; it surfaces only as a reception spark. Feuds and exes each have an “apart” rule.
+
+**Verification (run by GLM-5.4, Dec 10, on top of `7c00ad6`):** `make build`, `make check`, `make lint`, **310/310 headless, 105/105 browser**, zero console errors. The browser test asserts no caption text, so it needed no change. Every caption the shipped build produces was printed for the tutorial's five incidents and read; `spike/cascade-screenshot.png` was refreshed by the smoke run and shows the feud line with both new suffixes.
+
 
 ---
 
@@ -501,6 +541,7 @@ the README, the ≤2-min video, the topic tag, and the actual playable game.
 9. Distinguish from existing browser-WASM entries (Pikkujoulu-Rashomon has a similar "engine room"). Our differentiators: player **writes** to the graph, two overlaid graphs, consequences stored in the graph.
 10. **One score-rule concern:** `stranded` currently matches 6 of 8 tutorial guests (−12) because the tutorial seeds few friendships. That's fine as a "bad seating" baseline but tune weights/levels during playtesting so a good arrangement can clearly win.
 11. **`split-couple` rule** uses `OPTIONAL MATCH … WITH … WHERE t IS NULL`; verified it fires for g3/g6. Double-check semantics for couples seated at the same table but far apart (adjacent-only vs same-table) during playtest.
+12. **Debt is scored nowhere.** `OWES` sparks a wave-0 incident but has no rule in `SCORING_RULES`, unlike feuds and exes. A debt seated side by side costs nothing in Seating score and shows no open note. Also: `WAVE2`/`WAVE3` never write `heated`/`dampened`, so the Hothead and Peacemaker suffixes can only appear on waves 0 and 1. Both found by `spike/probe-evidence.mjs` on Dec 10; neither blocks submission.
 
 ---
 
@@ -528,6 +569,7 @@ Build order (each step keeps tests green; no 2nd source of truth):
 - [x] **Bet 4: traits in waves + goals/par/stars/win state — DONE (MiniMax)**. Dove/Tempest/Grapevine wired into waves (new WAVE3), evidence stored (`dampened`/`heated`), `goals.ts` with calm/burn goals + 0–3 stars in localStorage, win/lose verdict headline, mode toggle, confetti on win. Engine-tested. Targets are **starting values, not playtested** (HANDOFF_NOTES §1). Tension preview not built.
 - [x] **Score calibration + two easy levels — DONE (Dec 9)**. Satisfaction points (0 floor, perfect = max), `stranded` removed, "Let It Burn" counts down from zero via `signedScore`, canonical `LEVEL_DEFS` with 5 levels. 92 headless + 78 browser tests green. See the calibration milestone above.
 - [x] **Masthead subtitle — DONE (Dec 10)**. Replaced “You seat them. They take it personally.” with “A seating-chart game about exes, feuds, and favours.” The user liked “Keep the peace. Or don't.” more but chose to be descriptive: the judging brief is not a game jam, and judges should see at once that this is a game and what of. The full round (twenty GLM-5.4 candidates + the user's three with revisions) is in `CANDIDATES.md` § Subtitle. See the milestone below.
+- [ ] **Debt has no scoring rule (found Dec 10, not fixed).** `OWES` is not in `SCORING_RULES`, so Planner's notes never warn that two people with a debt are seated together; it surfaces only as a wave-0 spark at the reception. Feuds and exes each have an “apart” rule. Adding one means a new rule with both halves (`statement` + `openStatement`), a weight, and a place in the partition tests. Note the incident stores the pair in id order, so any “A owes B” caption would need the debtor's id stored on the incident first.
 - [ ] **Masthead at tablet width (found Dec 10, not fixed).** The masthead's logo column shrinks to fit a short subtitle, so with a short line (roughly 40 characters or fewer, the old one included) the logo wraps to two lines and the `?` button drops onto its own row: 183px tall at 900px instead of 145px. The new subtitle is long enough to hide this, but the cause is still in the CSS. It will come back if the subtitle is ever shortened or translated. Fix in the masthead CSS (a minimum width for the logo column, or `white-space: nowrap` on the logo), not in the choice of subtitle.
 - [ ] **Bet 2: hint as a Cypher query** ("who should swap?"), sharing the score's brain, inspectable in the drawer.
 - [ ] **Bet 5: planner mode** — CSV import, auto-seat (reuse hint query), export chart + `.rl` store. The 20-pt usefulness story.
@@ -542,7 +584,7 @@ Build order (each step keeps tests green; no 2nd source of truth):
 
 ### Submission deliverables (from verified checklist) — DEFERRED TO TOMORROW (Dec 9)
 *User: "No README or checklist yet... we can afford to defer submission polish until tomorrow. It'll save the effort of revising the README." Do not start these until the game plan above is further along.*
-- [ ] `README.md` in the **prescribed template** (§10): use case, how it uses
+- [x] `README.md` in the **prescribed template** (§10) — added in `5572196`. It has use case, how it uses
       Relate (mode/why/graph model), setup and run, where the data lives.
 - [ ] `relate` topic tag on the public repo (+ `relate-neo4j-hackathon`), repo public.
 - [x] Add an open-source license — MIT (`LICENSE`, Copyright © 2026 Team Table for Trouble; `license` field in `package.json`).

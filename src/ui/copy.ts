@@ -74,20 +74,20 @@ export function traitName(trait: string): string {
 export const WAVE_LABELS: Record<number, string> = {
   0: 'The First Icy Toast',
   1: 'An Interested Party',
-  2: 'By Dessert, Everyone Knows',
-  3: 'The Grapevine Works Overtime',
+  2: 'The Next Table Notices',
+  3: 'Two Tables Over',
 };
 
 export const INCIDENT_COPY = {
   feud: (a: string, b: string) => `${a} and ${b} agreed on one thing: the chair between them was missing.`,
-  exes: (a: string, b: string) => `${a} and ${b} shared a table, a bread basket, and absolutely no eye contact.`,
-  owes: (a: string, b: string) => `The favor between ${a} and ${b} has been promoted from “someday” to “between courses.”`,
-  adjacent: (a: string, b: string, table: string) => `At ${table}, ${a} and ${b} have been seated side by side. A remarkably formal hello follows.`,
-  takingSides: (guest: string, table: string) => `At ${table}, ${guest} took a side and turned the argument into a group project.`,
+  exes: (a: string, b: string) => `${a} and ${b} had moved on. To adjacent seats, as it happens.`,
+  owes: (a: string, b: string) => `The favour between ${a} and ${b} has been promoted from “someday” to “between courses.”`,
+  adjacent: (a: string, b: string) => `${a} and ${b} have history and, as of tonight, adjacent chairs.`,
+  takingSides: (guest: string) => `${guest} has decided this is their business now.`,
   spillover: (guest: string) => `The argument next door picked up ${guest}.`,
-  grapevine: (guest: string) => `Two tables over, ${guest} knew everything third-hand, and in great detail.`,
-  heated: 'Add a hothead and watch it fizz.',
-  dampened: 'A peacemaker in the next chair kept it from becoming an occasion.',
+  grapevine: (guest: string) => `${guest} was two tables away and minding their own business. That has been corrected.`,
+  heated: 'A Hothead has turned this up a notch.',
+  dampened: 'A Peacemaker in the next chair took the edge off it.',
 } as const;
 
 // --- Panel / heading labels ------------------------------------------------

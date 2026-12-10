@@ -349,10 +349,13 @@ meter with goal tick · three star slots.
 - **Unified live score**: one `CALL { … } UNION ALL` statement returns every
   rule match (verified on the engine: 13–27 ms on all three levels), so the
   notes panel and the HUD show the *whole* rule set, not just adjacency.
-- **Traits in the waves**: The Dove takes 1 off an incident when seated next to
-  one of the parties; The Tempest adds 1 when they are a party to it or join
-  it; The Grapevine carries an incident to a table two hops away (a new wave 3,
-  "The Grapevine Works Overtime"). With that, the mechanic text is un-gated.
+- **Traits in the waves**: the Peacemaker takes 1 off an incident when seated next
+  to one of the parties; the Hothead adds 1 when they are a party to it or join
+  it; the Correspondent carries an incident to a table two hops away (wave 3).
+  With that, the mechanic text is un-gated. *(Trait names here were updated on
+  Dec 10 to match the legend. Wave labels as of Dec 10: "The First Icy Toast",
+  "An Interested Party", "The Next Table Notices", "Two Tables Over". The
+  incident captions and their second review are in `CANDIDATES.md`.)*
 - **Spatial `NEAR`** is derived from real table proximity instead of a clique
   (GAMEPLAN bet 3), so the sightlines on the board are the spatial graph.
 - **The generator deals unique first names**, so no two plates read the same.

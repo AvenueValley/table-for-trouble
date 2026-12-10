@@ -83,14 +83,20 @@ and confirm `git status` is empty after committing.
   **"Seating score" (signed)** separate from **"Reception drama"
   (nonnegative)**. Satisfaction-point score: calm has a 0 floor; "Let It Burn"
   inverts the sign via `signedScore()` so it counts down from zero.
+  Incident captions are built from **stored evidence only** (`incidentCaption`
+  in `src/ui/cascade.ts`): never name a debtor (the pair is stored in id
+  order), never guess the ally in a taking-sides incident, and never claim a
+  count of tellings in the grapevine. Trait names in captions must match the
+  legend (Peacemaker, Correspondent, Hothead). `tests/run.ts` quotes several
+  captions verbatim; update the assertions with the copy.
 
 ## Current status
 
-See `LOG.md`'s handoff snapshot; last verification 166 headless / 105 browser.
+See `LOG.md`'s handoff snapshot; last verification 310 headless / 105 browser.
 Five levels are playable. The "Awaiting seats" lobby panel was removed (board
 now full width; "Guest personalities" legend lives in Planner's notes) — seat-
 to-seat swap drag + tap-to-seat carry the game; there is no unseat/chip tray.
-An MIT `LICENSE` exists but no `README.md` yet. The hint (Bet 2), planner mode
-(Bet 5) and submission materials remain open. The 166/105 figures above were
-re-run and confirmed on Dec 10. Playtest and agree priorities with the user;
-the verified deadline is Dec 11, 6pm PST. `LOG.md` has the detailed checklist.
+An MIT `LICENSE` and a `README.md` (prescribed template) exist. The hint (Bet
+2), planner mode (Bet 5), the demo video and the repo topic tag remain open.
+Playtest and agree priorities with the user; the verified deadline is Dec 11,
+6pm PST. `LOG.md` has the detailed checklist.

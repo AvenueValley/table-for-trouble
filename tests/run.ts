@@ -288,11 +288,11 @@ MATCH (g:Guest {id:'g1'}) CREATE (i0)-[:INVOLVES]->(g)`);
   const caps = incidents.map((i) => incidentCaption(i, nameOf));
   ok('captions are non-empty strings', caps.every((c) => c.length > 0));
   ok('feud caption shows both trait effects', caps.includes(
-    'Ada and Cleo agreed on one thing: the chair between them was missing. Add a hothead and watch it fizz. A peacemaker in the next chair kept it from becoming an occasion.'));
+    'Ada and Cleo agreed on one thing: the chair between them was missing. A Hothead has turned this up a notch. A Peacemaker in the next chair took the edge off it.'));
   const join = incidents.find((i) => i.wave === 1);
   ok('taking-sides caption names no ally and can show a hothead', join !== undefined &&
     incidentCaption({ ...join, a: 'g2', b: 'g1', heated: true }, nameOf) ===
-      'At Table 1, Bea took a side and turned the argument into a group project. Add a hothead and watch it fizz.');
+      'Bea has decided this is their business now. A Hothead has turned this up a notch.');
   ok('spillover caption names the guest it picks up', spill !== undefined &&
     incidentCaption(spill, nameOf) === `The argument next door picked up ${nameOf.get(spill.a)}.`);
 

@@ -162,7 +162,6 @@ export { WAVE_LABELS } from './copy.js';
 export function incidentCaption(inc: Incident, nameOf: Map<string, string>): string {
   const an = nameOf.get(inc.a) ?? inc.a;
   const bn = nameOf.get(inc.b) ?? inc.b;
-  const table = tableLabel(inc.tbl);
   let caption: string;
   switch (inc.wave) {
     case 0:
@@ -170,12 +169,12 @@ export function incidentCaption(inc: Incident, nameOf: Map<string, string>): str
         case 'FEUDS_WITH': caption = INCIDENT_COPY.feud(an, bn); break;
         case 'EX_OF': caption = INCIDENT_COPY.exes(an, bn); break;
         case 'OWES': caption = INCIDENT_COPY.owes(an, bn); break;
-        default: caption = INCIDENT_COPY.adjacent(an, bn, table); break;
+        default: caption = INCIDENT_COPY.adjacent(an, bn); break;
       }
       break;
     case 1:
       // b is the first guest in the original pair, not necessarily the ally.
-      caption = INCIDENT_COPY.takingSides(an, table);
+      caption = INCIDENT_COPY.takingSides(an);
       break;
     case 2: return INCIDENT_COPY.spillover(an);
     case 3: return INCIDENT_COPY.grapevine(an);
