@@ -505,7 +505,7 @@ The initial review also proposed five alternatives to **The Tables Take Sides**.
 
 **Current:** “You seat them. They take it personally.”
 
-**Status (Dec 10):** none of these is shipped. The user liked “Please be seated. Not there.” best and is drafting a line of their own. To pick a line, give its number (e.g. “Subtitle #3”).
+**Status (Dec 10):** none of these is shipped. The user liked “Please be seated. Not there.” best and is drafting a line of their own. The user then proposed three more descriptive lines, on the argument that this is not a game jam: judges should understand quickly that it is a game, not an app (see “User — Subtitle” below). To pick a line, give its source and number (e.g. “Subtitle, GLM-5.4 #3” or “Subtitle, User R3”).
 
 **Brief:** replace the masthead subtitle. It sits in a rounded pill under the logo; the current line is 39 characters and the pill wraps on narrow screens. It should state the loop (the player's action, then what it sets off), stay in voice, and avoid the words “Guest personalities”, which head a legend further down the page.
 
@@ -544,7 +544,7 @@ All 20 were drafted, critiqued and rated by GLM-5.4. Ratings are its judgment, n
 | 20 | “A wedding seating puzzle, with consequences.” | Honest, and useful for judges, but flat. | “A wedding seating puzzle. With consequences.” | ★★★ |
 
 **Top three:**
-1. **#1** — the player's action is the punchline, and it holds in both modes. The longest of the three at 53 characters, so check the narrow layout.
+1. **#1** — the player's action is the punchline, and it holds in both modes. The longest of the three at 53 characters, which measured fine at every width (see “To weigh” under “User — Subtitle”).
 2. **#5** — the shortest of the three at 40, and the only one that names what happens in the cascade.
 3. **#3** — the funniest and shortest of all at 28, in the unflappable-planner voice. It leans on the board and the help dialog to explain the drama.
 
@@ -555,3 +555,39 @@ All 20 were drafted, critiqued and rated by GLM-5.4. Ratings are its judgment, n
 **Character counts:** current 39 · #3 28 · #5 40 · #1 53 · #4 52 · #17 39 · #8 55 (the longest).
 
 **If a line is picked:** it changes in `src/ui/copy.ts` (`SUBTITLE`), the subtitle assertion in `spike/browser-smoke.mjs`, `VISUAL_REVIEW.md` §0.2 and `LOG.md`. The static text in `public/index.html` is only a placeholder and is overwritten at startup.
+
+### User — Subtitle
+
+**User's direction (Dec 10):** more descriptive, so that contest judges understand quickly what this is about. “This isn't a game jam!” The subtitle should say that this is a game, not some app.
+
+The three drafts are the user's. The critiques, revisions, ratings and the pick are GLM-5.4's.
+
+| # | User's wording | Critique | Revised wording |
+| --- | --- | --- | --- |
+| U1 | “You don't want your guests to fight, or do you?” | Strongest of the three. It states the goal and then flips it, which is exactly the two modes, and it reads as a game. Two problems: “fight” is the one word the content rules steer away from (the contest bars violent content, and the game's own copy never uses it), and the question form gives no noun for what this is. ★★★ | R1 “You don't want your guests to make a scene. Or do you?” — keeps the flip and the modes. “Make a scene” is what the incidents actually are, so it is true to the content and clear of the violence rule. ★★★★ |
+| U2 | “A game of preventing (stoking) conflict.” | Does the “this is a game” job, with the word “game” up front, and the parenthesis names both modes in six letters. It reads like a dictionary definition, and the parenthesis is typographic rather than a joke. “Conflict” is abstract next to “exes” and “feuds”. ★★★ | R2 “A seating game. Prevent the drama, or stoke it.” — “game” stays up front, and the parenthetical becomes a sentence with both modes in it. “Drama” is the word the HUD already uses. ★★★★ |
+| U3 | “A seating-chart game of interpersonal conflict.” | Clearest category statement of the three: a judge knows in one read what genre this is. It is also the driest; “interpersonal conflict” is HR language, not a wedding. ★★★ | R3 “A seating-chart game about exes, feuds, and favours.” — same clear category, but the abstract “interpersonal conflict” is replaced by three words from the ribbon legend. ★★★★ |
+| — | *(shorter variant of R1)* | | R4 “Keep the peace. Or don't.” — the same flip in five words. Loses “guests” and the wedding, so the logo has to carry those. ★★★★ |
+| — | *(minimal edit of U3)* | | R5 “A seating-chart game of social drama.” — “Social drama” is warmer than “interpersonal conflict” and ties to the drama meter. ★★★ |
+
+**GLM-5.4's pick:**
+- **For judges:** **R3**. It says game, names the genre, and names the graph's contents, which is what the rubric rewards. “Favours” matches the ribbon label “Owes a favour”.
+- **For the personality of “Please be seated. Not there.”:** **R1**. It is a game's tagline, and it sets up the “Let It Burn” button sitting right below it.
+- **Shortest line that still names both modes:** **R4**.
+
+**To weigh:**
+- **Length is not the problem; shortness is.** Measured in headless Chromium on Dec 10 (all thirteen lines, including the current one, at 1280, 900 and 420px):
+  - **1280px:** every line fits on one row. The masthead is 135px for all of them.
+  - **420px:** every line wraps to two rows, the current one included, and the masthead is 251px for all of them. Only the two short lines (R4 and GLM-5.4 #3) stay on one row, at 229px.
+  - **900px:** the current line, U2, GLM-5.4 #5 and R5 wrap to two rows, **and that makes the masthead taller (183px)**, because a narrow subtitle box lets the logo wrap to two lines, which squeezes the level picker and drops the `?` button onto its own row. The longer lines (47–54 characters) keep the logo on one line and the tools in one row, at 145–147px. The two short lines wrap the logo too.
+  - No line overlapped the level picker or ran past the masthead edge at any width.
+- **What this means for the pick:** a descriptive 47–54 character line is safe at all three widths and, around tablet width, tidier than what is shipped. The short joke lines (R4, “Please be seated. Not there.”) are the ones that need a look at 900px. This is a side effect of how the masthead sizes itself, not a reason to pick a long line; if a short line wins, the fix belongs in the masthead CSS.
+- **Descriptive and funny are not exclusive.** R3 does both jobs at once. The README's one-line pitch and the Devpost description are better places for the full plain description, and the subtitle can afford one joke.
+
+*Probe: `/tmp/tft-subtitle-probe.mjs`, a throwaway that serves a scratch copy of `public/` and swaps the subtitle at runtime. It is not in the repo.*
+
+**Character counts:** R4 25 · R5 37 · U2 40 · U1 47 · U3 47 · R2 47 · R3 52 · R1 54. The current line is 39.
+
+**Notes:**
+- **Length.** Only R4 and R5 are shorter than the current line. R1 is the longest candidate in the whole Subtitle section. All lines were measured in a browser; see “To weigh” below for what the length actually does.
+- **U2** is the only line here that puts the word “game” second, and the only one of the user's three that barely grows the pill (40 against 39).
