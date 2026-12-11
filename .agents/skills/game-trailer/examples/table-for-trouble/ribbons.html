@@ -1,0 +1,249 @@
+<!doctype html><meta charset="utf-8"><title>ribbons</title>
+<!-- An inline icon, so the browser never requests /favicon.ico (which would 404).
+     The same interlocking-rings seal the game uses. -->
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='12' cy='18' r='8' fill='none' stroke='%23B98A12' stroke-width='3'/%3E%3Ccircle cx='20' cy='18' r='8' fill='none' stroke='%23B98A12' stroke-width='3'/%3E%3C/svg%3E">
+<!-- The game's real stylesheet: its portrait classes take their colours from it.
+     It also declares the game's fonts, so the film needs no @font-face of its own. -->
+<link rel="stylesheet" href="../../../../../public/style.css">
+<!-- Scene 2 of the intro: three real relationships from the tutorial wedding draw
+     themselves as ribbons between the game's real guests, with the game's own
+     portraits and ribbon styles. "Every place card has a past."
+     Open in a browser to scrub it; render with scripts/render.mjs. -->
+<style>
+  /* The game's own font files, by the family names the game uses.
+     The game's own stylesheet is LINKED below (not @imported): an @import must
+     precede every other rule, so one placed after @font-face is silently ignored,
+     and the portrait classes (.pt-skin, .pt-bg, ...) then compute to black. */
+  html, body { margin: 0; background: #141414; }
+  canvas#film { display: block; }
+</style>
+<canvas id="film"></canvas>
+<script type="module">
+  import { defineFilm } from '../../assets/film.js';
+  import * as M from '../../assets/motion.js';
+  // The game's own portrait generator, unchanged: the video shows exactly what a player sees.
+  import { portraitSvg } from '../../../../../build/src/ui/portraits.js';
+  import { relationshipLabel, RIBBON_ORDER } from '../../../../../build/src/ui/copy.js';
+
+  // The game's tokens.
+  const INK = '#3B2330', LINEN = '#F7EBD3', CREAM = '#FFFCF3', MUTED = '#7A6A62';
+  // The game's ribbon styles, exactly (public/style.css .string-*): each
+  // relationship differs in colour AND width AND dash, so colour is never the
+  // only cue. `w` is the game's stroke-width; it is scaled up for the big screen.
+  const RIBBON = {
+    FEUDS_WITH: { ink: '#D7263D', w: 5, dash: [] },
+    EX_OF: { ink: '#F0782C', w: 5, dash: [14, 7] },
+    FRIENDS_WITH: { ink: '#1F9D6B', w: 4, dash: [] },
+    FAMILY_OF: { ink: '#1B86A8', w: 6.5, dash: [1, 8] },
+    PARTNER_OF: { ink: '#8B4FC9', w: 6, dash: [] },
+    OWES: { ink: '#B98A12', w: 5, dash: [12, 6, 2, 6] },
+    CRUSH_ON: { ink: '#E0559B', w: 6.5, dash: [1, 7] },
+  };
+  // Only these point somewhere: a debt is owed TO someone, a crush is felt FOR someone.
+  const DIRECTED = new Set(['OWES', 'CRUSH_ON']);
+
+  // Three true relationships from the tutorial wedding (src/levels.ts), in story order.
+  const STORY = [
+    { type: 'FEUDS_WITH', a: ['g1', 'Ada', 'bride', ['hothead']], b: ['g3', 'Cleo', 'groom', []], line: 'An old feud.' },
+    { type: 'PARTNER_OF', a: ['g3', 'Cleo', 'groom', []], b: ['g6', 'Fred', 'bride', []], line: 'A partner, seated elsewhere.' },
+    { type: 'OWES', a: ['g7', 'Gus', 'bride', ['gossip']], b: ['g1', 'Ada', 'bride', ['hothead']], line: 'A favour never repaid.' },
+  ];
+
+  // The portraits. A portrait is a <g> styled by the game's stylesheet, so it is
+  // rasterised from a live SVG in the page: put the real markup on screen in a
+  // hidden element, then draw that element to an offscreen canvas once.
+  const faces = new Map();      // guest id -> { canvas, ready }
+  // Each portrait gets its OWN hidden host. Reading a shared one on a later frame
+  // would find whichever guest was staged last.
+  function face(g) {
+    const [id, name, side, traits] = g;
+    let f = faces.get(id);
+    if (f) return f;
+    const stage = document.createElement('div');
+    stage.style.cssText = 'position:fixed;left:-4000px;top:0;width:256px;height:256px;visibility:hidden';
+    document.body.appendChild(stage);
+    const svg = portraitSvg(name, side, traits, '');
+    svg.setAttribute('width', '256'); svg.setAttribute('height', '256');
+    svg.setAttribute('viewBox', '0 0 40 40');
+    stage.appendChild(svg);
+    const cv = document.createElement('canvas'); cv.width = 512; cv.height = 512;
+    f = { canvas: cv, ready: false };
+    faces.set(id, f);
+    // Draw on the next frame, after the stylesheet has applied to the markup.
+    // `T` is set by prepare(), which runs before any frame is drawn.
+    T.whenReady(new Promise((done, fail) => {
+      requestAnimationFrame(() => {
+        const x = cv.getContext('2d');
+        // A rasterised SVG inherits nothing from the page: not the class rules, not
+        // the variables. So freeze every element's COMPUTED paint into inline
+        // attributes, read from the live DOM where the stylesheet does apply.
+        const xml = freezePaint(svg);
+        const img = new Image();
+        img.onload = () => { x.drawImage(img, 0, 0, 512, 512); f.ready = true; stage.remove(); done(); };
+        img.onerror = () => fail(new Error('portrait failed to rasterise: ' + name));
+        img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(xml);
+      });
+    }));
+    return f;
+  }
+  /**
+   * Serialise an SVG with every element's computed paint written inline, so the
+   * result renders identically outside the page. The browser has already applied
+   * the stylesheet; this just copies its answers into attributes.
+   */
+  function freezePaint(svg) {
+    const clone = svg.cloneNode(true);
+    const src = [svg, ...svg.querySelectorAll('*')], dst = [clone, ...clone.querySelectorAll('*')];
+    dst.forEach((el, k) => {
+      const cs = getComputedStyle(src[k]);
+      for (const prop of ['fill', 'stroke', 'stroke-width', 'stroke-linecap', 'stroke-linejoin', 'opacity']) {
+        const v = cs.getPropertyValue(prop);
+        if (v) el.setAttribute(prop, v);
+      }
+      // An element that paints nothing must say so, or it defaults to black.
+      if (cs.fill === 'none' && !el.hasAttribute('fill')) el.setAttribute('fill', 'none');
+      el.removeAttribute('class');
+      el.removeAttribute('style');
+    });
+    clone.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
+    return new XMLSerializer().serializeToString(clone);
+  }
+
+  /** A guest as the game draws a token: the portrait in a round frame, the name on a place card. */
+  function guest(c, img, name, side, x, y, alpha) {
+    if (alpha <= 0.01) return;
+    c.save(); c.globalAlpha = alpha; c.translate(x, y);
+    // the portrait disc
+    const disc = (g) => { g.beginPath(); g.arc(0, 0, 118, 0, Math.PI * 2); };
+    c.save(); c.translate(7, 9); c.fillStyle = 'rgba(59,35,48,.28)'; disc(c); c.fill(); c.restore();
+    disc(c); c.fillStyle = CREAM; c.fill(); c.lineWidth = 8; c.strokeStyle = INK; c.stroke();
+    c.save(); disc(c); c.clip();
+    c.fillStyle = side === 'groom' ? '#DDF0FA' : '#FBE0E8'; c.fillRect(-120, -120, 240, 240);
+    if (img.ready) c.drawImage(img.canvas, -124, -124, 248, 248);
+    c.restore();
+    // the name plate, as the game's tokens have
+    c.save(); c.translate(0, 150);
+    const plate = (g) => { g.beginPath(); g.roundRect(-96, -28, 192, 56, 16); };
+    c.save(); c.translate(4, 5); c.fillStyle = 'rgba(59,35,48,.28)'; plate(c); c.fill(); c.restore();
+    plate(c); c.fillStyle = CREAM; c.fill(); c.lineWidth = 5; c.strokeStyle = INK; c.stroke();
+    T.outlinedText(name, 0, 10, { font: '800 34px "TFT Round"', fill: INK, lw: 0 });
+    c.restore();
+    c.restore();
+  }
+
+  /**
+   * A ribbon as the game draws one: an ink under-stroke, then the coloured band
+   * with the relationship's own width and dash, and an arrowhead for the
+   * directed kinds. `u` (0..1) reveals it from left to right.
+   */
+  function ribbon(c, a, b, type, u, { sag = 60, scale = 2.6 } = {}) {
+    if (u <= 0.001) return;
+    const st = RIBBON[type] ?? { ink: INK, w: 5, dash: [] };
+    // A gentle hanging curve between the two guests.
+    const mx = (a.x + b.x) / 2, my = Math.max(a.y, b.y) + sag;
+    const p = new Path2D();
+    p.moveTo(a.x, a.y); p.quadraticCurveTo(mx, my + sag * 0.4, b.x, b.y);
+    const band = st.w * scale, dash = st.dash.map((d) => d * scale);
+    const len = 6000;                                  // longer than any ribbon here
+    const stroke = (lw, style, revealing) => {
+      c.lineWidth = lw; c.strokeStyle = style; c.lineCap = 'round'; c.lineJoin = 'round';
+      c.setLineDash(revealing ? [len * u, len] : dash); // while revealing: one growing dash
+      c.stroke(p); c.setLineDash([]);
+    };
+    const revealing = u < 0.999;
+    c.save();
+    stroke(band + 7, INK, revealing);                  // the ink under-stroke
+    stroke(band, st.ink, revealing);                   // the band
+    c.restore();
+    // The arrowhead, once the ribbon has arrived (the game's: 17 long, 18 wide).
+    if (DIRECTED.has(type) && u >= 0.999) arrowhead(c, a, b, st.ink, { back: 17 * scale * 0.8, half: 9 * scale * 0.8, stop: 150 });
+  }
+  /** A triangular arrowhead pointing along a -> b, filled with the ribbon's ink and outlined. */
+  function arrowhead(c, a, b, ink, { back, half, stop }) {
+    const dx = b.x - a.x, dy = b.y - a.y, len = Math.hypot(dx, dy) || 1, ux = dx / len, uy = dy / len;
+    const tx = b.x - ux * stop, ty = b.y - uy * stop;           // the tip, short of the guest
+    const bx = tx - ux * back, by = ty - uy * back;             // the base's centre
+    c.beginPath();
+    c.moveTo(tx, ty);
+    c.lineTo(bx - uy * half, by + ux * half);
+    c.lineTo(bx + uy * half, by - ux * half);
+    c.closePath();
+    c.fillStyle = ink; c.fill();
+    c.lineWidth = 2.5 * 2.2; c.strokeStyle = INK; c.lineJoin = 'round'; c.stroke();
+  }
+
+  function linen(c, T, t) {
+    c.fillStyle = LINEN; c.fillRect(0, 0, T.W, T.H);
+    // A faint table-grid, as on the game's board.
+    c.strokeStyle = 'rgba(59,35,48,.06)'; c.lineWidth = 2;
+    for (let x = 0; x < T.W; x += 80) { c.beginPath(); c.moveTo(x, 0); c.lineTo(x, T.H); c.stroke(); }
+    for (let y = 0; y < T.H; y += 80) { c.beginPath(); c.moveTo(0, y); c.lineTo(T.W, y); c.stroke(); }
+    // A vignette so the eye stays in the middle.
+    const g = c.createRadialGradient(T.CX, T.CY, 300, T.CX, T.CY, 1150);
+    g.addColorStop(0, 'rgba(59,35,48,0)'); g.addColorStop(1, 'rgba(59,35,48,.22)');
+    c.fillStyle = g; c.fillRect(0, 0, T.W, T.H);
+  }
+
+  let T;
+  defineFilm({
+    format: { ar: '16:9', width: 1920 },
+    // Rasterise every portrait before the first frame, so readiness waits for them.
+    prepare(tools) {
+      T = tools;
+      for (const s of STORY) { face(s.a); face(s.b); }
+    },
+    timeline: STORY.map((s, k) => ({
+      dur: k === STORY.length - 1 ? 3.6 : 3.0,
+      reset(tools) { T = tools; },
+      fn(c, t, i, tools) {
+        T = tools;
+        linen(c, T, t);
+        const D = k === STORY.length - 1 ? 3.6 : 3.0;
+
+        // Title line for this relationship, in the game's own words, sitting just
+        // above the guests so the frame has no dead band in the middle.
+        const label = relationshipLabel(s.type);
+        const head = M.clamp((t - 0.25) / 0.35);
+        T.outlinedText(label, T.CX, 330, { font: '700 92px "TFT Display"', fill: CREAM, ink: INK, lw: 12, alpha: head });
+        T.outlinedText(s.line, T.CX, 404, { font: '700 46px "TFT Round"', fill: INK, lw: 0, alpha: M.clamp((t - 0.5) / 0.35) });
+
+        // The two guests arrive from opposite sides and settle.
+        const [ga, gb] = [s.a, s.b];
+        const ia = M.clamp(t / 0.45), ib = M.clamp((t - 0.15) / 0.45);
+        const GY = 680, GX = 440;
+        const A = { x: T.CX - GX - (1 - M.easeOutBack(ia, 1.1)) * 520, y: GY }, B = { x: T.CX + GX + (1 - M.easeOutBack(ib, 1.1)) * 520, y: GY };
+
+        // The ribbon draws itself from left to right once both have landed.
+        const u = M.tween(t, 0.7, 0.9, M.easeInOutCubic);
+        ribbon(c, A, B, s.type, u);
+
+        guest(c, face(ga), ga[1], ga[2], A.x, A.y, ia);
+        guest(c, face(gb), gb[1], gb[2], B.x, B.y, ib);
+
+        // The relationship's name, on a small card below the ribbon's lowest point.
+        const la = M.clamp((t - 1.7) / 0.3);
+        if (la > 0.01) {
+          c.save(); c.globalAlpha = la;
+          const w = 46 + label.length * 23;
+          T.toyShape((g) => { g.beginPath(); g.roundRect(-w / 2, -34, w, 68, 34); }, { x: T.CX, y: GY + 150, fill: RIBBON[s.type].ink, ink: INK, lw: 5, shadow: 6 });
+          c.restore();
+          T.outlinedText(label, T.CX, GY + 150 + 14, { font: '800 40px "TFT Round"', fill: CREAM, ink: INK, lw: 0, alpha: la });
+        }
+      },
+    })).concat([{
+      // The closing beat: "Every place card has a past."
+      dur: 2.6,
+      fn(c, t, i, tools) {
+        T = tools; linen(c, T, t);
+        // All three ribbons at once, small, as a summary.
+        const rows = [[-230, 0], [0, 1], [230, 2]];
+        for (const [dy, k] of rows) {
+          const s = STORY[k], y = T.CY + dy;
+          const u = M.tween(t, 0.1 + k * 0.15, 0.6, M.easeInOutCubic);
+          ribbon(c, { x: T.CX - 620, y }, { x: T.CX + 620, y }, s.type, u, { sag: 26, scale: 2.1 });
+        }
+        T.outlinedText('Every place card has a past.', T.CX, 250, { font: '700 112px "TFT Display"', fill: CREAM, ink: INK, lw: 13, alpha: M.clamp((t - 0.9) / 0.4) });
+      },
+    }]),
+  });
+</script>

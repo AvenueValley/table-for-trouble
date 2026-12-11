@@ -1,0 +1,81 @@
+<!doctype html><meta charset="utf-8"><title>title-card</title>
+<!-- An inline icon, so the browser never requests /favicon.ico (which would 404). -->
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='12' cy='18' r='8' fill='none' stroke='%23B98A12' stroke-width='3'/%3E%3Ccircle cx='20' cy='18' r='8' fill='none' stroke='%23B98A12' stroke-width='3'/%3E%3C/svg%3E">
+<!-- The smallest real film on this runtime: the game's title card, in the game's
+     own fonts and colours. A smoke test for film.js + render.mjs, and a pattern
+     to copy. Open in a browser to scrub it; render with scripts/render.mjs.
+
+     Layout follows the game's own masthead: the title sits outlined on the
+     venue-green band, not on a card, so it never has to fit inside anything. -->
+<style>
+  /* The game's real fonts, by the same family names the game uses.
+     Paths are relative to THIS file: five levels up is the repo root. */
+  @font-face { font-family: "TFT Display"; src: url("../../../../../public/fonts/tft-display.woff2") format("woff2"); }
+  @font-face { font-family: "TFT Round";  src: url("../../../../../public/fonts/tft-round.woff2")  format("woff2"); }
+  html, body { margin: 0; background: #141414; }
+  canvas#film { display: block; }
+</style>
+<canvas id="film"></canvas>
+<script type="module">
+  import { defineFilm } from '../../assets/film.js';
+  import * as M from '../../assets/motion.js';
+
+  // The game's tokens (public/style.css :root).
+  const INK = '#3B2330', LINEN = '#F7EBD3', VENUE = '#1F5C4D', RASPBERRY = '#D43D6B', GOLD = '#F2B632', CREAM = '#FFFCF3';
+  const FLAG_COLS = [RASPBERRY, GOLD, '#4AA8DD', '#1F8A5B', '#8B4FC9'];
+
+  function bunting(c, T, t, y) {
+    // A row of little triangular flags, as on the game's masthead. Each flag sways
+    // on its own phase, from a seeded hash: the same sway on every render.
+    const r = M.rng(11), n = 30, w = T.W / n;
+    c.lineWidth = 4; c.strokeStyle = INK; c.lineJoin = 'round';
+    for (let k = 0; k < n; k++) {
+      const sway = M.drift(t, k, 2.5, 0.45) * (k % 2 ? 1 : -1);
+      c.beginPath();
+      c.moveTo(k * w, y); c.lineTo((k + 1) * w, y); c.lineTo(k * w + w / 2 + sway, y + 46);
+      c.closePath();
+      c.fillStyle = FLAG_COLS[Math.floor(r() * FLAG_COLS.length)];
+      c.fill(); c.stroke();
+    }
+  }
+
+  defineFilm({
+    format: { ar: '16:9', width: 1920 },
+    timeline: [
+      { dur: 3.0, fn(c, t, i, T) {
+          // Linen ground, with the venue-green band growing down from the top edge
+          // so the very first frame already has the game's colour in it.
+          c.fillStyle = LINEN; c.fillRect(0, 0, T.W, T.H);
+          const band = 560 * M.easeOutQuint(M.clamp(t / 0.7));
+          c.fillStyle = VENUE; c.fillRect(0, 0, T.W, band);
+          // A sunburst behind the title, as on the game's masthead.
+          c.save(); c.beginPath(); c.rect(0, 0, T.W, band); c.clip();
+          c.globalAlpha = 0.07 * M.clamp((t - 0.2) / 0.5);
+          c.fillStyle = CREAM;
+          for (let k = 0; k < 18; k++) {
+            const a0 = (k / 18) * Math.PI * 2 + t * 0.05, a1 = a0 + Math.PI / 18;
+            c.beginPath(); c.moveTo(T.CX, 250); c.arc(T.CX, 250, 1500, a0, a1); c.closePath(); c.fill();
+          }
+          c.restore();
+          if (band > 40) bunting(c, T, t, band - 30);
+
+          // The title lands with a small pop, outlined like the game's logo. It is
+          // 1,180 px wide at this size, which fits the 1,920 px frame with margin.
+          const a = M.clamp((t - 0.5) / 0.3);
+          const pop = 1 + 0.07 * (1 - M.clamp((t - 0.5) / 0.45));
+          const rise = (1 - M.easeOutCubic(M.clamp((t - 0.5) / 0.4))) * 26;
+          c.save(); c.translate(T.CX, 262 + rise); c.scale(pop, pop);
+          T.outlinedText('Table for Trouble', 0, 0, { font: '700 196px "TFT Display"', fill: GOLD, ink: INK, lw: 15, alpha: a });
+          c.restore();
+
+          // The game's own subtitle, at the size it needs to be read on video.
+          const b = M.clamp((t - 1.05) / 0.4);
+          T.outlinedText('A seating-chart game about exes, feuds, and favours.', T.CX, 400, { font: '700 62px "TFT Round"', fill: CREAM, lw: 0, alpha: b });
+
+          // And a caption line below the band, in the game's hand font colour.
+          const d = M.clamp((t - 1.5) / 0.4);
+          T.outlinedText('Every place card has a past.', T.CX, 700, { font: '700 58px "TFT Round"', fill: INK, lw: 0, alpha: d });
+        } },
+    ],
+  });
+</script>

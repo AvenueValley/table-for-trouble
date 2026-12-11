@@ -48,7 +48,7 @@ test: $(BUILD)/tests/run.js
 
 ## Lint with Oxlint. spike/ is throwaway research, excluded.
 lint:
-	$(OXLINT) src scripts tests --deny-warnings
+	$(OXLINT) src scripts tests .agents --deny-warnings
 
 ## Type-check only (no emit).
 check:

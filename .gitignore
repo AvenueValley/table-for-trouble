@@ -3,3 +3,5 @@
 /build/
 /public/app/
 /public/relate/
+# Rendered frames, contact sheets and videos from the game-trailer skill.
+.agents/**/out/
