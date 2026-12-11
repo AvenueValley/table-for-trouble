@@ -140,7 +140,8 @@ node scripts/score.mjs --out out/score.wav --duration 64   # then check with ffm
 ```
 
 It uses the product's own sound-effect recipes (copy them from the product's
-audio module), adds a waltz underneath, and normalises to about −16 LUFS. You
+audio module), adds a waltz underneath — a phrase per scene, named in the
+edit file's `MUSIC` — and normalises to about −16 LUFS. You
 cannot hear it, so trust the meter: `ffmpeg -i score.wav -af ebur128 -f null -`
 should report an integrated loudness near −16 and a loudness range under
 about 12 LU. Aim for the web-video norm of −14 to −16.
