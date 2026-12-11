@@ -29,7 +29,7 @@ belong in the first half. Gameplay is the proof; the intro states the idea.
 | # | Start | Dur | What the viewer notices | Action | Footage | Sound |
 | --- | --- | --- | --- | --- | --- | --- |
 | 1 | 0.0 | 3.5 | A place card on linen; the name lands | Title card in the logo's outlined style | intro | a single piano-ish note |
-| 2 | 3.5 | 7.0 | Ribbons draw between guests: feud, ex, favour | Ribbons self-draw; "Every place card has a past." | intro | a pluck per ribbon |
+| 2 | 3.5 | 7.0 | Ribbons draw between guests: feud, ex, favour | Ribbons self-draw; "Every place card has connections." | intro | a pluck per ribbon |
 | 3 | 10.5 | 6.0 | A whole chart, then one card: "Who should swap?" | Pull back, push in on the hint | intro | a page turn |
 | 4 | 16.5 | 4.0 | The line: "A seating-chart game about exes, feuds, and favours." | Title, held | intro | resolve |
 | 5 | 20.5 | 5.0 | The hint in the real game | Click; the card names two guests | gameplay | click, chime |

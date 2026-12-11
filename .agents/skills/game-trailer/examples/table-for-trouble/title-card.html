@@ -72,9 +72,10 @@
           const b = M.clamp((t - 1.05) / 0.4);
           T.outlinedText('A seating-chart game about exes, feuds, and favours.', T.CX, 400, { font: '700 62px "TFT Round"', fill: CREAM, lw: 0, alpha: b });
 
-          // And a caption line below the band, in the game's hand font colour.
+          // And a caption line below the band. "Connections" is the social kind and
+          // the graph's edges at once, which is what the ribbons will show.
           const d = M.clamp((t - 1.5) / 0.4);
-          T.outlinedText('Every place card has a past.', T.CX, 700, { font: '700 58px "TFT Round"', fill: INK, lw: 0, alpha: d });
+          T.outlinedText('Every place card has connections.', T.CX, 700, { font: '700 58px "TFT Round"', fill: INK, lw: 0, alpha: d });
         } },
     ],
   });

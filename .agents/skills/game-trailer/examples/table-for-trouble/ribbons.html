@@ -242,7 +242,9 @@
           const u = M.tween(t, 0.1 + k * 0.15, 0.6, M.easeInOutCubic);
           ribbon(c, { x: T.CX - 620, y }, { x: T.CX + 620, y }, s.type, u, { sag: 26, scale: 2.1 });
         }
-        T.outlinedText('Every place card has a past.', T.CX, 250, { font: '700 112px "TFT Display"', fill: CREAM, ink: INK, lw: 13, alpha: M.clamp((t - 0.9) / 0.4) });
+        // "connections": the social kind AND the graph's edges, which is the one word
+        // that means both to a player and to a judge of a graph-database contest.
+        T.outlinedText('Every place card has connections.', T.CX, 250, { font: '700 104px "TFT Display"', fill: CREAM, ink: INK, lw: 13, alpha: M.clamp((t - 0.9) / 0.4) });
       },
     }]),
   });

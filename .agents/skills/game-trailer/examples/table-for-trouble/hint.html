@@ -1,0 +1,182 @@
+<!doctype html><meta charset="utf-8"><title>hint</title>
+<!-- Scene 3 of the intro: the game's hint, large. The question, then the real
+     answer the engine gives on the tutorial's starting seating, in the game's
+     own words (imported from its copy module, never retyped), on a card built
+     from the same shapes and tokens as the one in the game.
+     Open in a browser to scrub it; render with scripts/render.mjs. -->
+<!-- An inline icon, so the browser never requests /favicon.ico (which would 404). -->
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='12' cy='18' r='8' fill='none' stroke='%23B98A12' stroke-width='3'/%3E%3Ccircle cx='20' cy='18' r='8' fill='none' stroke='%23B98A12' stroke-width='3'/%3E%3C/svg%3E">
+<!-- The game's real stylesheet: its fonts, tokens and portrait classes. -->
+<link rel="stylesheet" href="../../../../../public/style.css">
+<style>
+  html, body { margin: 0; background: #141414; }
+  canvas#film { display: block; }
+</style>
+<canvas id="film"></canvas>
+<script type="module">
+  import { defineFilm } from '../../assets/film.js';
+  import * as M from '../../assets/motion.js';
+  import { HINT } from '../../../../../build/src/ui/copy.js';
+  import { portraitSvg } from '../../../../../build/src/ui/portraits.js';
+
+  // The game's tokens.
+  const INK = '#3B2330', LINEN = '#F7EBD3', CREAM = '#FFFCF3', SKY = '#4AA8DD', SKY_SOFT = '#DDF0FA', MUTED = '#7A6A62';
+  const RIBBON = { PARTNER_OF: '#8B4FC9', FEUDS_WITH: '#D7263D', FRIENDS_WITH: '#1F9D6B' };
+
+  // The engine's real answer on this seating (build/src/ui/hint.ts, bestSwap), quoted
+  // through the game's own copy functions so the words cannot drift from the product.
+  const X = ['g3', 'Cleo', 'groom', []], Y = ['g5', 'Eve', 'bride', []];
+  const LEAD = HINT.propose('Cleo', 'Eve');
+  const WHY = HINT.gains([
+    HINT.clauses['partners-together']('Cleo', 'Fred'),
+    HINT.clauses['feud-apart']('Ada', 'Cleo'),
+    HINT.clauses['friends-together']('Ada', 'Eve'),
+  ]);
+
+  // ---- portraits (the game's, rasterised with their computed paint frozen) ----------
+  const faces = new Map();
+  function face(g) {
+    const [id, name, side, traits] = g;
+    if (faces.has(id)) return faces.get(id);
+    const stage = document.createElement('div');
+    stage.style.cssText = 'position:fixed;left:-4000px;top:0;width:256px;height:256px;visibility:hidden';
+    document.body.appendChild(stage);
+    const svg = portraitSvg(name, side, traits, '');
+    svg.setAttribute('width', '256'); svg.setAttribute('height', '256'); svg.setAttribute('viewBox', '0 0 40 40');
+    stage.appendChild(svg);
+    const cv = document.createElement('canvas'); cv.width = 512; cv.height = 512;
+    const f = { canvas: cv, ready: false };
+    faces.set(id, f);
+    T.whenReady(new Promise((done, fail) => {
+      requestAnimationFrame(() => {
+        const xml = freezePaint(svg), img = new Image();
+        img.onload = () => { cv.getContext('2d').drawImage(img, 0, 0, 512, 512); f.ready = true; stage.remove(); done(); };
+        img.onerror = () => fail(new Error('portrait failed to rasterise: ' + name));
+        img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(xml);
+      });
+    }));
+    return f;
+  }
+  function freezePaint(svg) {
+    const clone = svg.cloneNode(true);
+    const src = [svg, ...svg.querySelectorAll('*')], dst = [clone, ...clone.querySelectorAll('*')];
+    dst.forEach((el, k) => {
+      const cs = getComputedStyle(src[k]);
+      for (const p of ['fill', 'stroke', 'stroke-width', 'stroke-linecap', 'stroke-linejoin', 'opacity']) { const v = cs.getPropertyValue(p); if (v) el.setAttribute(p, v); }
+      el.removeAttribute('class'); el.removeAttribute('style');
+    });
+    clone.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
+    return new XMLSerializer().serializeToString(clone);
+  }
+
+  let T;
+  defineFilm({
+    format: { ar: '16:9', width: 1920 },
+    prepare(tools) { T = tools; face(X); face(Y); },
+    timeline: [
+      // --- beat 1: the question ------------------------------------------------
+      { dur: 2.4, fn(c, t) {
+          linen(c, t);
+          // The game's pill button, large, pressed in.
+          const u = M.easeOutBack(M.clamp((t - 0.1) / 0.5), 1.15);
+          const press = t > 1.55 ? 1 - M.easeOutCubic(M.clamp((t - 1.55) / 0.12)) : 1;
+          const BW = 1040 * u, BH = 172 * u;             // the pill grows in from nothing
+          const by = T.CY + 8 * (1 - press);             // pressed: it sinks, and its shadow shrinks
+          T.toyShape((g) => { g.beginPath(); g.roundRect(T.CX - BW / 2, by - BH / 2, BW, BH, BH / 2); }, { fill: CREAM, ink: INK, lw: 8, shadow: 10 * press });
+          if (u > 0.6) T.outlinedText(HINT.ask, T.CX, by + 29, { font: '800 82px "TFT Round"', fill: INK, lw: 0, alpha: M.clamp((u - 0.6) / 0.3) });
+          const k = M.clamp((t - 1.7) / 0.3);
+          T.outlinedText('The chart knows.', T.CX, T.CY + 210, { font: '700 56px "TFT Round"', fill: MUTED, lw: 0, alpha: k });
+        } },
+      // --- beat 2: the answer, on a large hint card ------------------------------
+      { dur: 5.6, fn(c, t) {
+          linen(c, t);
+          const inU = M.easeOutCubic(M.clamp(t / 0.45));
+          const a = M.clamp(t / 0.3);
+          const CW = 1560, CH = 640, cx = T.CX, cy = T.CY + (1 - inU) * 90;
+          c.save(); c.globalAlpha = a;
+          // The card: the game's sky-blue advice card, with its thick left rule.
+          T.toyShape((g) => { g.beginPath(); g.roundRect(-CW / 2, -CH / 2, CW, CH, 26); }, { x: cx, y: cy, fill: SKY_SOFT, ink: INK, lw: 6, shadow: 12 });
+          c.fillStyle = SKY; c.fillRect(cx - CW / 2 + 5, cy - CH / 2 + 5, 16, CH - 10);
+          c.restore();
+
+          // Line 1: "Cleo and Eve should trade seats." The two names are buttons, as in the game.
+          // The lead line arrives WITH the card: an empty card, even for a third of a
+          // second, reads as a glitch.
+          const l1 = M.clamp((t - 0.08) / 0.3);
+          const ly = cy - CH / 2 + 132;
+          const F = '800 68px "TFT Round"';
+          c.save(); c.globalAlpha = l1;
+          // Measure with the font set explicitly every time: another helper may have
+          // changed it. A pill is its name plus padding, both from the SAME measure.
+          const text = (s) => { c.font = F; return c.measureText(s).width; };
+          const PAD = 56, pillW = (n) => text(n) + PAD, wAnd = text(' and '), wTail = text(' should trade seats.');
+          const total = pillW('Cleo') + wAnd + pillW('Eve') + wTail;
+          let x = cx - total / 2;
+          namePill(c, 'Cleo', x, ly - 58, RIBBON.PARTNER_OF, M.clamp((t - 0.4) / 0.3), F, PAD); x += pillW('Cleo');
+          c.font = F; c.fillStyle = INK; c.textAlign = 'left'; c.textBaseline = 'alphabetic'; c.fillText(' and ', x, ly); x += wAnd;
+          namePill(c, 'Eve', x, ly - 58, RIBBON.FRIENDS_WITH, M.clamp((t - 0.6) / 0.3), F, PAD); x += pillW('Eve');
+          c.font = F; c.fillStyle = INK; c.textAlign = 'left'; c.textBaseline = 'alphabetic'; c.fillText(' should trade seats.', x, ly);
+          c.restore();
+
+          // Line 2: why, in the game's words, wrapped to the card.
+          const l2 = M.clamp((t - 1.2) / 0.4);
+          if (l2 > 0.01) {
+            c.save(); c.globalAlpha = l2; c.font = '700 54px "TFT Round"'; c.textAlign = 'left'; c.fillStyle = INK;
+            for (const [k, line] of T.wrap(WHY, CW - 172).entries()) c.fillText(line, cx - CW / 2 + 86, ly + 108 + k * 72);
+            c.restore();
+          }
+
+          // The two guests inside the card, on its foot, with their portraits and
+          // name plates; a double arrow between them reads as a trade.
+          const g = M.clamp((t - 2.1) / 0.4);
+          const gy = cy + CH / 2 - 128;
+          guest(c, face(X), 'Cleo', cx - 300, gy, g);
+          guest(c, face(Y), 'Eve', cx + 300, gy, g);
+          if (g > 0.01) { c.save(); c.globalAlpha = g; c.strokeStyle = INK; c.lineWidth = 7; c.lineCap = 'round'; c.lineJoin = 'round';
+            const ay = gy - 10;
+            c.beginPath(); c.moveTo(cx - 175, ay); c.lineTo(cx + 175, ay); c.stroke();
+            for (const s of [-1, 1]) { c.beginPath(); c.moveTo(cx + s * 175 - s * 24, ay - 22); c.lineTo(cx + s * 175, ay); c.lineTo(cx + s * 175 - s * 24, ay + 22); c.stroke(); }
+            c.restore(); }
+        } },
+    ],
+  });
+
+  /** A guest's name as a tappable pill, the way the game's hint card shows it. */
+  function namePill(c, name, x, y, colour, alpha, F, PAD) {
+    if (alpha <= 0.01) return;
+    c.save(); c.globalAlpha = alpha;
+    c.font = F;
+    const w = c.measureText(name).width + PAD;
+    T.toyShape((g) => { g.beginPath(); g.roundRect(x, y, w, 86, 43); }, { fill: CREAM, ink: INK, lw: 5, shadow: 5 });
+    c.fillStyle = colour; c.fillRect(x + 7, y + 20, 12, 46);   // the guest's ribbon colour, as a cue
+    c.font = F; c.textAlign = 'left'; c.textBaseline = 'alphabetic'; c.fillStyle = INK; c.fillText(name, x + 34, y + 61);
+    c.restore();
+  }
+
+  /** A guest's portrait disc with the name beneath, small. */
+  function guest(c, img, name, x, y, alpha) {
+    if (alpha <= 0.01) return;
+    c.save(); c.globalAlpha = alpha; c.translate(x, y);
+    c.beginPath(); c.arc(6, 7, 70, 0, Math.PI * 2); c.fillStyle = 'rgba(59,35,48,.28)'; c.fill();
+    c.beginPath(); c.arc(0, 0, 70, 0, Math.PI * 2); c.fillStyle = CREAM; c.fill(); c.lineWidth = 6; c.strokeStyle = INK; c.stroke();
+    c.save(); c.beginPath(); c.arc(0, 0, 70, 0, Math.PI * 2); c.clip();
+    if (img.ready) c.drawImage(img.canvas, -74, -74, 148, 148);
+    c.restore();
+    c.restore();
+    // the name plate, as the game's tokens have
+    c.save(); c.globalAlpha = alpha; c.translate(x, y + 104);
+    T.toyShape((g) => { g.beginPath(); g.roundRect(-92, -27, 184, 54, 15); }, { fill: CREAM, ink: INK, lw: 5, shadow: 4 });
+    T.outlinedText(name, 0, 0, { font: '800 34px "TFT Round"', fill: INK, lw: 0, y: 12 });
+    c.restore();
+  }
+
+  function linen(c, t) {
+    c.fillStyle = LINEN; c.fillRect(0, 0, T.W, T.H);
+    c.strokeStyle = 'rgba(59,35,48,.06)'; c.lineWidth = 2;
+    for (let x = 0; x < T.W; x += 80) { c.beginPath(); c.moveTo(x, 0); c.lineTo(x, T.H); c.stroke(); }
+    for (let y = 0; y < T.H; y += 80) { c.beginPath(); c.moveTo(0, y); c.lineTo(T.W, y); c.stroke(); }
+    const g = c.createRadialGradient(T.CX, T.CY, 320, T.CX, T.CY, 1150);
+    g.addColorStop(0, 'rgba(59,35,48,0)'); g.addColorStop(1, 'rgba(59,35,48,.22)');
+    c.fillStyle = g; c.fillRect(0, 0, T.W, T.H);
+  }
+</script>
