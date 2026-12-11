@@ -3,11 +3,14 @@
 `table-for-trouble-trailer.mp4`: 53.7 s, 1920×1080, 24 fps, H.264 + AAC.
 
 An animated intro in the game's own art, then real gameplay captured frame by
-frame, with a score synthesised from the game's own sound effects. Made as code,
-with the `game-trailer` skill, so it can be re-rendered after any change.
+frame, with a score from the game's own sound effects over a public-domain
+recording of Strauss's *Blue Danube* waltz. Made as code, with the
+`game-trailer` skill, so it can be re-rendered after any change.
 
 The video is not committed (it is 6 MB, and it rebuilds from source). This
-folder holds the recipe.
+folder holds the recipe. The music source, `music-blue-danube.ogg`, is the
+CC0 recording from Wikimedia Commons (Musopen / European Archive); the trailer
+uses its 123–176.7 s passage, normalised to −16 LUFS.
 
 ## Rebuild it
 
@@ -30,8 +33,11 @@ node scripts/render.mjs $E/end-card.html   --out out
 node scripts/record.mjs $E/take-trailer.mjs --name trailer-game --out out
 
 # 3. The score, and the cut. Both read the same edit file, so sound and picture agree.
-node scripts/score.mjs    --edit $E/edit.mjs --out out/score.wav
-node scripts/assemble.mjs $E/edit.mjs --dir out --out out/table-for-trouble-trailer.mp4
+#    The score is the game's SFX over the Blue Danube excerpt: trim the recording
+#    to the picture's length, normalise, and mux (assemble takes --score).
+ffmpeg -i music-blue-danube.ogg -af "atrim=start=123:end=176.708,asetpts=PTS-STARTPTS,loudnorm=I=-16:TP=-1.5:LRA=11,aresample=async=1" -ar 48000 -ac 1 out/score.wav
+node scripts/score.mjs    --edit $E/edit.mjs --out out/score-synth.wav   # the synthesised fallback
+node scripts/assemble.mjs $E/edit.mjs --dir out --score out/score.wav --out out/table-for-trouble-trailer.mp4
 ```
 
 Then check the result by its numbers (you cannot watch it from a script):
@@ -64,6 +70,9 @@ engine gives (`bestSwap` on the tutorial's starting seating) through the game's
 - **The order or length of scenes:** edit `examples/table-for-trouble/edit.mjs`.
   It is the single description of the cut: `SCENES` (with each scene's
   transition in), `CUES` (one sound per moment) and `MUSIC`. Re-run steps 3.
+- **The music:** the trailer's score is the Blue Danube excerpt (step 3's
+  `ffmpeg` line). For the synthesised waltz instead, use `out/score-synth.wav`
+  from `score.mjs` as `--score`.
 - **The gameplay:** edit `take-trailer.mjs`, a list of player-like steps
   (`click`, `wait`, `scroll`, `zoom`). Re-run step 2.
 
