@@ -77,6 +77,36 @@ function shuffle<T>(xs: T[], r: () => number): T[] {
   return xs;
 }
 
+/**
+ * Does this seating start with something to resolve? The cascade's wave 0
+ * fires on any ADJACENT negative pair (feud / ex / debt), so a seating with
+ * none of those already "wins" — there is nothing for the player to fix. We
+ * re-deal until at least one such pair is adjacent. This is a cheap pure-JS
+ * check (the generator cannot run the WASM cascade), and it is exactly the
+ * condition the tutorial's planted seating satisfies.
+ */
+function startsUnsettled(guests: Guest[], social: SocialEdge[], seating: { guest: string; seat: string }[], spatial: { seatAt: { seat: string; table: string }[]; nextTo: { a: string; b: string }[] }): boolean {
+  const seatTable = new Map(spatial.seatAt.map((s) => [s.seat, s.table]));
+  const guestSeat = new Map(seating.map((s) => [s.guest, s.seat]));
+  const tableOf = (g: string): string | undefined => {
+    const seat = guestSeat.get(g);
+    return seat ? seatTable.get(seat) : undefined;
+  };
+  const adjacent = new Set(spatial.nextTo.map((n) => `${n.a}|${n.b}`));
+  const areAdjacent = (a: string, b: string): boolean => {
+    const sa = guestSeat.get(a), sb = guestSeat.get(b);
+    if (!sa || !sb) return false;
+    return adjacent.has(`${sa}|${sb}`) || adjacent.has(`${sb}|${sa}`);
+  };
+  return social.some((e) => {
+    if (e.type !== 'FEUDS_WITH' && e.type !== 'EX_OF' && e.type !== 'OWES') return false;
+    return tableOf(e.a) !== undefined && tableOf(e.a) === tableOf(e.b) && areAdjacent(e.a, e.b);
+  });
+}
+
+/** The number of re-deals before giving up (deterministic; bounded). */
+const MAX_REDEALS = 24;
+
 /** Generate a wedding. Seats always equal guestCount (every guest sits). */
 export function generateWedding(opts: GenOptions): Wedding {
   const r = rng(opts.seed);
@@ -130,11 +160,17 @@ export function generateWedding(opts: GenOptions): Wedding {
     social.push({ a: from, b: to, type });
   }
 
-  // Random initial seating: assign each guest to a distinct seat.
-  const shuffledSeats = [...seats];
-  for (let i = shuffledSeats.length - 1; i > 0; i--) {
-    const j = Math.floor(r() * (i + 1));
-    [shuffledSeats[i], shuffledSeats[j]] = [shuffledSeats[j]!, shuffledSeats[i]!];
+  // Random initial seating: assign each guest to a distinct seat, then RE-DEAL
+  // (with the same seeded PRNG, so the deal is reproducible) until the seating
+  // starts genuinely unsettled — at least one adjacent negative pair, the
+  // condition the cascade's wave 0 fires on. A blind first deal can land on a
+  // near-solved arrangement (the level starts already won); the re-deal moves
+  // away from it. Bounded, so a stubborn seed cannot loop forever.
+  let shuffledSeats = shuffle([...seats], r);
+  let redeals = 0;
+  while (!startsUnsettled(guests, social, guests.map((g, i) => ({ guest: g.id, seat: shuffledSeats[i]!.id })), spatial) && redeals < MAX_REDEALS) {
+    shuffledSeats = shuffle([...seats], r);
+    redeals++;
   }
   const seating = guests.map((g, i) => ({ guest: g.id, seat: shuffledSeats[i]!.id }));
 

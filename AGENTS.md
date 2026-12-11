@@ -45,7 +45,7 @@ make build                         # tsc → build/ → public/app/, copies publ
 make dev                           # static server at http://localhost:8000
 make check                         # tsc --noEmit
 make lint                          # oxlint
-make test                          # 357/357 headless WASM tests (tests/run.ts)
+make test                          # 360/360 headless WASM tests (tests/run.ts)
 node spike/browser-smoke.mjs       # 115/115 Playwright browser tests
 make stores                        # rebuild committed .rl stores (NOT byte-deterministic)
 ```
@@ -101,9 +101,10 @@ and confirm `git status` is empty after committing.
 
 ## Current status
 
-See `LOG.md`'s handoff snapshot; last verification 357 headless / 115 browser
+See `LOG.md`'s handoff snapshot; last verification 360 headless / 115 browser
 (on a tree the user has since rebased: re-run before trusting a count).
-Five levels are playable. The "Awaiting seats" lobby panel was removed (board
+Five levels are playable, and (since Dec 12) every generated level starts with
+its seating genuinely unsettled — none begins already won. The "Awaiting seats" lobby panel was removed (board
 now full width; "Guest personalities" legend lives in Planner's notes) — seat-
 to-seat swap drag + tap-to-seat carry the game; there is no unseat/chip tray.
 An MIT `LICENSE` and a `README.md` (prescribed template) exist. The hint

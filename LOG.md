@@ -3,16 +3,17 @@
 Tracks completed work, decisions, concerns/open questions, and the TODO list.
 Evolving document; the design doc (`DESIGN.md`) is the spec, this is the ledger.
 
-> **HANDOFF (Dec 11, latest):** the user is continuing with other agents, and
+> **HANDOFF (Dec 12, latest):** the user is continuing with other agents, and
 > rebases history between sessions, so trust the working tree over any hash
 > quoted in conversation. Read `AGENTS.md`, then the snapshot and TODO below.
-> At the last verification (the trailer, on the rebased tree) `make check`,
-> `make lint` and **357/357** headless checks passed; **115/115** browser on
-> the tree before the rebase. The hint (bet 2) and the demo video are done.
+> At the last verification (the shuffle fix, after publication) `make check`,
+> `make lint` and **360/360** headless checks passed; **115/115** browser on
+> the tree before the rebase. The hint (bet 2), the demo video, GitHub Pages
+> and the post-publication shuffle fix are done.
 > Still open: the public repo with the `relate` topic tag, uploading the
-> video, and planner mode. See the trailer milestone below for the most recent
-> change, and the TODO for the debt rule that is missing and the masthead
-> defect found at tablet width.
+> video, and planner mode. See the "Shuffled starts" milestone below for the
+> most recent change, and the TODO for the debt rule that is missing and the
+> masthead defect found at tablet width.
 >
 > **Dec 10: no more commit logging.** The commit table was removed because it
 > duplicated `git log` and had drifted from it. See "Git quirks" below. Older
@@ -36,8 +37,8 @@ Evolving document; the design doc (`DESIGN.md`) is the spec, this is the ledger.
 - **Key files:** `src/ui/` (controller, render, queries, cascade, copy, goals,
   portraits, sound, confetti), `src/rules.ts` (SCORING_RULES + unified statement
   + signedScore), `src/db/` (adapter), `public/` (style.css, index.html, fonts/),
-  `spike/browser-smoke.mjs` (105 browser assertions), and
-  `tests/run.ts` (310 headless assertions).
+  `spike/browser-smoke.mjs` (115 browser assertions), and
+  `tests/run.ts` (360 headless assertions).
 - **Masthead subtitle (Dec 10):** now “A seating-chart game about exes, feuds,
   and favours.”, chosen to be descriptive for judges. Candidates and the
   layout measurements are in `CANDIDATES.md` § Subtitle. The smoke runs
@@ -540,6 +541,22 @@ The user chose “Two Tables Over” over “The Correspondents Are Busy” beca
 
 **The remote, as found:** `git@github.com:AvenueValley/table-for-trouble.git` exists and is public, and GitHub reports "This repository is empty." So the first push creates `main`. One thing only the user can see: the repo's default branch must be `main` (it is only a setting on an empty repo). If it is `master`, the push would create `main` and leave the default pointing at a branch that does not exist.
 
+### Shuffled starts: no level begins already won (Dec 12)
+
+**User's report (post-publication playtest):** levels 3 and 4 "start out already won" — pressing *Begin the reception* from the starting position gives three stars in calm mode. **Confirmed, and worse than reported.** Measured per level with the real cascade (`spike/probe-starts-unsettled.mjs`: seed each level, run all waves, sum severity): before this change *every* generated level started near-won — tutorial 16 (hand-planted, by design), easy-1 **1**, easy-2 **0**, mid **0**, showpiece **5**. Calm stars give 3 for drama 0 and 2 for ≤ goal, so easy-1 and easy-2 handed out 2–3 free stars without a move; mid and showpiece too, once their incidents settled below goal. The cause is structural: `generateWedding` deals the starting seating with one blind Fisher–Yates pass, and a random deal of these small boards often lands on a near-solved arrangement.
+
+**Fix (in the generator, so every generated level benefits — not two re-chosen seeds).** `src/gen.ts` re-deals the board until the seating is genuinely unsettled: at least one negative edge (feud / ex / debt) whose two guests sit at the same table on adjacent seats — exactly the condition wave 0 fires on. Details:
+
+- The check (`startsUnsettled`) is pure JS over the level data, because the generator cannot run the WASM cascade; adjacency uses the layout's own `NEXT_TO` edges and `seatAt` map, so it tracks the engine's definition rather than restating it.
+- Bounded at 24 re-deals (`MAX_REDEALS`) so a stubborn seed terminates; every shipped seed settles within a few passes (easy-2 re-seeds itself differently — its name/bio/gender-cue fields are unchanged, only the seating moves).
+- Still fully deterministic: the re-deals draw from the same seeded PRNG, so `generateWedding` remains reproducible (asserted by the existing determinism test).
+
+After the change: tutorial 16, easy-1 1, easy-2 5, mid 30, showpiece 5 — no level starts won, and every level still has a reachable zero-drama arrangement (greedy swap search finds 0 on all five). Rebuilt the committed `.rl` stores (`make stores`; byte-level churn expected, handoff note §4).
+
+**Tests:** the old assertion ("easy levels start gentle, d0 ≤ 1") encoded the bug as intent and was replaced by **"initial seating starts unsettled" (d0 > 0) asserted for ALL five levels**. `tests/run.ts` now runs 360 checks (+3). `spike/browser-smoke.mjs` untouched and green. Verification: `make build`, `make check`, `make lint`, **360/360 headless, 115/115 browser**, zero console errors.
+
+**Notes:** `LEVEL_DEFS` doc comment records the contract. A star-goal follow-up was considered and NOT done (out of scope of the request): with starts now at 5–30 drama, the calm goals (≤8 guests: 4, ≤16: 6, else 10) mean "keep it under N" puzzles rather than "fix everything"; if that reads badly in playtesting, the targets in `src/ui/goals.ts` are the knob. `OWES` still has no scoring rule (TODO below) — unaffected by this change since the shuffle only touches seating.
+
 ## Rules & requirements — VERIFIED from downloaded pages
 
 The user downloaded the Devpost **Overview** and **Rules** pages to
@@ -638,6 +655,7 @@ Build order (each step keeps tests green; no 2nd source of truth):
 - [x] **Bet 4: traits in waves + goals/par/stars/win state — DONE (MiniMax)**. Dove/Tempest/Grapevine wired into waves (new WAVE3), evidence stored (`dampened`/`heated`), `goals.ts` with calm/burn goals + 0–3 stars in localStorage, win/lose verdict headline, mode toggle, confetti on win. Engine-tested. Targets are **starting values, not playtested** (HANDOFF_NOTES §1). Tension preview not built.
 - [x] **Score calibration + two easy levels — DONE (Dec 9)**. Satisfaction points (0 floor, perfect = max), `stranded` removed, "Let It Burn" counts down from zero via `signedScore`, canonical `LEVEL_DEFS` with 5 levels. 92 headless + 78 browser tests green. See the calibration milestone above.
 - [x] **Masthead subtitle — DONE (Dec 10)**. Replaced “You seat them. They take it personally.” with “A seating-chart game about exes, feuds, and favours.” The user liked “Keep the peace. Or don't.” more but chose to be descriptive: the judging brief is not a game jam, and judges should see at once that this is a game and what of. The full round (twenty GLM-5.4 candidates + the user's three with revisions) is in `CANDIDATES.md` § Subtitle. See the milestone below.
+- [x] **Shuffled starts — DONE (Dec 12, post-publication).** User playtest found levels starting already won (three free stars from the starting position). Confirmed for every generated level; `generateWedding` now re-deals deterministically until an adjacent negative pair exists. New all-levels assertion in `tests/run.ts`; `.rl` stores rebuilt. See the "Shuffled starts" milestone. Note: calm goals may now read as "keep it under N" puzzles — playtest before tuning `src/ui/goals.ts`.
 - [ ] **Debt has no scoring rule (found Dec 10, not fixed).** `OWES` is not in `SCORING_RULES`, so Planner's notes never warn that two people with a debt are seated together; it surfaces only as a wave-0 spark at the reception. Feuds and exes each have an “apart” rule. Adding one means a new rule with both halves (`statement` + `openStatement`), a weight, and a place in the partition tests. Note the incident stores the pair in id order, so any “A owes B” caption would need the debtor's id stored on the incident first.
 - [ ] **Masthead at tablet width (found Dec 10, not fixed).** The masthead's logo column shrinks to fit a short subtitle, so with a short line (roughly 40 characters or fewer, the old one included) the logo wraps to two lines and the `?` button drops onto its own row: 183px tall at 900px instead of 145px. The new subtitle is long enough to hide this, but the cause is still in the CSS. It will come back if the subtitle is ever shortened or translated. Fix in the masthead CSS (a minimum width for the logo column, or `white-space: nowrap` on the logo), not in the choice of subtitle.
 - [x] **Bet 2: hint ("who should swap?") — DONE (Dec 10)**. A TypeScript mirror of the scoring rules ranks every swap; the engine confirms the proposed pair's relationships in Cypher for the drawer. Mode-aware, suggest-only, honest when stuck. The mirror is proven equal to the engine in `tests/run.ts`. 357 headless + 115 browser. See the hint milestone. Still open from the original plan: a "best possible score" per level.

@@ -511,7 +511,7 @@ RETURN g.id AS id`).rows.map((r) => String(r['id']));
   }
 }
 
-// --- 16. Two easy levels are gentle with a reachable zero-drama arrangement -
+// --- 16. Easy levels stay easy; no level starts already won ----------------
 {
   const WAVES = [CLEAR_CASCADE, WAVE0, WAVE1, WAVE2, WAVE3, NORMALIZE_SEQ];
   const dramaOf = (d: ReturnType<typeof freshDb>['db']) => {
@@ -527,11 +527,17 @@ RETURN g.id AS id`).rows.map((r) => String(r['id']));
     ok(`${id}: few conflict edges`, neg <= 3, String(neg));
     const def = LEVEL_DEFS.find((l) => l.id === id);
     ok(`${id} is in the canonical level list`, def !== undefined && def.wedding().guests.length === n);
-    // A zero-drama arrangement is reachable (verified by the seed search).
+  }
+  // EVERY level must start genuinely unsettled — at least one adjacent
+  // negative pair, the condition wave 0 fires on. A blind first deal can land
+  // on a near-solved arrangement, which gave three free stars from the
+  // starting position (user playtest, Dec 12); the generator re-deals until
+  // the seating is unsettled, and this guards the result per level.
+  for (const def of LEVEL_DEFS) {
     const { db } = freshDb();
-    for (const s of seedStatements(w)) db.execute(s.statement, JSON.stringify(s.params));
+    for (const s of seedStatements(def.wedding())) db.execute(s.statement, JSON.stringify(s.params));
     const d0 = dramaOf(db);
-    ok(`${id}: initial seating is gentle`, d0 <= 1, String(d0));
+    ok(`${def.id}: initial seating starts unsettled`, d0 > 0, String(d0));
     db.free();
   }
 }

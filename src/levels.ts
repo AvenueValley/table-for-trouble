@@ -64,6 +64,11 @@ export function tutorial(): Wedding {
  * (10 / 12 guests) were chosen by a difficulty search (spike/find-easy-levels.mjs
  * + spike/probe-easy-clean.mjs): few conflict edges, mostly satisfiable
  * positive constraints, and a verified reachable zero-drama arrangement.
+ *
+ * The starting seating of every generated level is dealt UNSETTLED: the
+ * generator re-deals (deterministically, bounded) until at least one adjacent
+ * negative pair exists, so no level starts already won (user playtest, Dec 12:
+ * levels 3 and 4 gave three free stars from the starting position).
  */
 export interface LevelDef {
   id: string;
