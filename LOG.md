@@ -3,13 +3,16 @@
 Tracks completed work, decisions, concerns/open questions, and the TODO list.
 Evolving document; the design doc (`DESIGN.md`) is the spec, this is the ledger.
 
-> **HANDOFF (Dec 10, latest):** the user is continuing with another agent.
-> Read `AGENTS.md`, then the snapshot and TODO below. At the last verification
-> (the hint) `make build`, `make check`, `make lint`, **357/357** headless and
-> **115/115** browser checks passed. Submission materials and planner mode
-> remain open; the hint (bet 2) is done. See the hint milestone below for the
-> most recent change, and the TODO for the debt rule that is missing and the
-> masthead defect found at tablet width.
+> **HANDOFF (Dec 11, latest):** the user is continuing with other agents, and
+> rebases history between sessions, so trust the working tree over any hash
+> quoted in conversation. Read `AGENTS.md`, then the snapshot and TODO below.
+> At the last verification (the trailer, on the rebased tree) `make check`,
+> `make lint` and **357/357** headless checks passed; **115/115** browser on
+> the tree before the rebase. The hint (bet 2) and the demo video are done.
+> Still open: the public repo with the `relate` topic tag, uploading the
+> video, and planner mode. See the trailer milestone below for the most recent
+> change, and the TODO for the debt rule that is missing and the masthead
+> defect found at tablet width.
 >
 > **Dec 10: no more commit logging.** The commit table was removed because it
 > duplicated `git log` and had drifted from it. See "Git quirks" below. Older
@@ -51,7 +54,8 @@ Evolving document; the design doc (`DESIGN.md`) is the spec, this is the ledger.
 - **Next, subject to the user's priorities:** playtest the current loop and
   goal thresholds, especially whether cascades are predictable; decide a
   realistic scope for planner mode (Bet 5); reserve time for submission
-  (the demo video and the repo topic tag). The hint (Bet 2) is done: it ranks
+  (the public repo with its topic tag, and uploading the video, which is made).
+  The hint (Bet 2) is done: it ranks
   by Seating score only and its copy never promises reduced reception drama,
   which it does not evaluate.
   Remaining accessibility gaps include 40-guest phone hit targets (the text
@@ -59,8 +63,9 @@ Evolving document; the design doc (`DESIGN.md`) is the spec, this is the ledger.
   Other concerns include confetti over controls, `patchTokenMood()` being a
   no-op, and the drawer not showing the unified score statement.
 - **Submission:** `README.md` now exists (prescribed template, short + complete; reviewed by Sol). MIT `LICENSE` added (Team Table for Trouble). The verified checklist
-  still needs: public repo with `relate` topic, and an accessible ≤2-minute
-  demo video (or working demo link + screenshots). Five committed `.rl` stores exist, but their
+  still needs: public repo with `relate` topic, and the demo video uploaded
+  somewhere accessible without login. The video is made: `trailer/`, 53.7 s,
+  1080p24, with music (see the trailer milestone). Five committed `.rl` stores exist, but their
   CLI round-trip is not verified. Deadline Dec 11, 6pm PST (Dec 12 02:00 UTC).
   Earlier README deferral was to avoid rewriting it; confirm priority with the
   user before starting new submission or feature work.
@@ -470,6 +475,47 @@ The user chose “Two Tables Over” over “The Correspondents Are Busy” beca
 
 ---
 
+### The trailer (Dec 11)
+
+**User's request:** the rules make a video mandatory (≤2 min). To stand out among 1500+ submissions: an animated intro in the style of a game trailer, then gameplay. The user asked for the full trailer to be built here rather than by a smaller local model.
+
+**How it is made:** as code, with the `game-trailer` skill (`.agents/skills/game-trailer/`), so it re-renders after any change. The skill was written from scratch for this repo. Its architecture follows 9r4n4y's `hand-drawn-canvas-animation` (a pure `drawFrame(i)` exported from a canvas, encoded offline); that skill carries no licence, so no code was taken from it. The skill's own `SKILL.md` records this.
+
+**The piece that was not obvious:** recording real gameplay at an exact frame rate. The page is frozen with Chromium's virtual time and granted 1/24 s per frame, so JS timers, rAF and `performance.now()` advance one frame at a time (verified: the cascade's 1300 ms beat fired at frames 31, 62, 93). CSS animations do not follow virtual time, so they are paused and seeked by hand. `page.screenshot()` hangs after the first frame while time is paused, so frames are captured through raw CDP, with a 1 ms nudge if a Worker round-trip stalls it. Result: 576 frames (24 s) of the real game in about 105 s, zero page errors.
+
+**The cut** (`.agents/skills/game-trailer/examples/table-for-trouble/edit.mjs` is the single description of it):
+
+| At | Length | Scene |
+| --- | --- | --- |
+| 0.00 | 3.0 s | Title card: the name, the game's own subtitle, the wax seal (the favicon's two rings, interlocked) |
+| 3.00 | 12.2 s | Ribbons: three true relationships from the tutorial wedding, in the game's exact ribbon styles, with an arrowhead on the debt; "Every place card has connections." |
+| 15.21 | 8.0 s | The hint: "Who should swap?", "You can figure it out.", and the engine's real answer, imported from the game's `HINT` copy |
+| 23.21 | 24.0 s | Gameplay: the hint used, the swap, the reception, the results, a push-in on the Cypher drawer |
+| 47.21 | 6.5 s | End card: "Powered by Relate", with the music's credit at its foot |
+
+**Decisions, with reasons:**
+- **53.7 s, not 60+.** Short enough that a judge watches to the end, and well inside the limit.
+- **Three cuts dissolve, one cuts hard.** Scenes that animate in from an empty frame flash blank at a hard cut (found by extracting the first frame after every cut from the encoded file). Dissolves hold the previous scene's last frame and borrow no time, so cues keep their place.
+- **"Every place card has connections." appears once.** The user's wording, over my "has a past": it names the social kind and the graph's edges at once. The user then asked for the game's subtitle on the title card instead, with the wax seal as decoration.
+- **"You can figure it out."** (the user's wording) replaces "The chart knows." under the hint's question.
+- **The Cypher drawer is a push-in.** Its type is 12 px on screen, unreadable in video; the recorder scales the page 1.75× for that shot.
+
+**The score.** What ships is Kevin MacLeod's "Starting Out Waltz Vivace" (incompetech.com, CC BY 4.0), its 7–60.7 s passage, in stereo, normalised to −16.1 LUFS and faded over the last 3 s. The user chose it with another agent, over a Blue Danube cut and then MacLeod's slower Allegretto. My synthesised waltz (the game's own sound recipes, the cascade's four plucks as its melody) remains in `score.mjs` as a fallback and is not in the shipped file. Nobody in this loop can listen, so the level is aimed by meter, ffmpeg's `ebur128`: −16.1 LUFS integrated, loudness range 2.5 LU.
+
+**The music's credit is on screen.** CC BY 4.0 requires attribution wherever the work is used, and the uploaded video is used outside this repo, where a README cannot be seen. The end card carries "Music: “Starting Out Waltz Vivace” Kevin MacLeod (incompetech.com), CC BY 4.0" at its foot.
+
+**A recipe has to reproduce its own result.** The music step in `trailer/README.md` was a one-line ffmpeg command that produced −19.3 LUFS while claiming −16. Two causes, both found by measuring. The waltz is a wide stereo recording (mean phase correlation 0.73), so summing it to mono loses about 3 dB, and the command measured in stereo but downmixed AFTER the gain. And ffmpeg's `loudnorm` in a single pass only measures when the needed gain exceeds the true-peak ceiling, which this quiet recording's does, so `linear=true` was silently ignored. It is now `scripts/music.mjs`: convert first, measure in a first pass, apply in a second, fade, then measure the RESULT with the reference meter and exit non-zero if it is off target. Its own guard then caught two more bugs of mine: a default that trimmed from the silence before the music starts, and a meter that read `ebur128`'s first 100 ms window instead of its summary.
+
+**One change to the game:** the drawer's evidence rows name guests (`Bea — EX_OF — Dan`) instead of printing ids (`g2 — EX_OF — g4`). A player benefits too.
+
+**Verification (run by GLM-5.4, Dec 11, on the shipped file):** 1920×1080, 24 fps, 1,289 frames, H.264 + AAC 48 kHz stereo, decodes end to end; −16.1 LUFS; the fade lands over the end card; all four cuts inspected as frames and none lands on a blank; the final frame carries the credit. The game itself: `make check`, `make lint`, **357/357 headless, 115/115 browser**, zero console errors.
+
+**Not verified:** nobody in this loop can watch motion or hear sound. The user reviewed the ribbons scene and approved the look. **The full trailer should be watched once by a human before it is uploaded.**
+
+**Where it is:** `trailer/table-for-trouble-trailer.mp4` (not committed: about 6 MB, and it rebuilds), with `trailer/README.md` as the recipe and `trailer/table-for-trouble-trailer.json` as the assembler's report.
+
+**A note on this section.** An earlier attempt to record it reported success but never reached a commit, and a later commit message claimed the correction had been made when it had not. This is the first version that is actually in the ledger.
+
 ## Rules & requirements — VERIFIED from downloaded pages
 
 The user downloaded the Devpost **Overview** and **Rules** pages to
@@ -588,9 +634,15 @@ Build order (each step keeps tests green; no 2nd source of truth):
 - [ ] `relate` topic tag on the public repo (+ `relate-neo4j-hackathon`), repo public.
 - [x] Add an open-source license — MIT (`LICENSE`, Copyright © 2026 Team Table for Trouble; `license` field in `package.json`).
 - [ ] Statement of Relate capabilities / third-party tools / AI use (LOG.md + README).
-- [ ] ≤2-min demo video, accessible without login. Playwright screenshots now
-      available: `spike/ui-screenshot.png` (seating) and
-      `spike/cascade-screenshot.png` (active cascade beat).
+- [x] ≤2-min demo video — MADE (Dec 11): `trailer/table-for-trouble-trailer.mp4`,
+      53.7 s, 1080p24, stereo, −16.1 LUFS. See the trailer milestone. Rebuild:
+      `trailer/README.md`.
+- [ ] **Watch the trailer once, then upload it** somewhere accessible without
+      login, and put the music credit in the video's description too (it is on
+      the end card; CC BY 4.0 wants it wherever the work is used). Nobody in the
+      build loop can watch motion or hear sound. Screenshots for the gallery:
+      `spike/ui-screenshot.png` (seating), `spike/cascade-screenshot.png` (an
+      active cascade beat), `trailer/poster.png` (the title card).
 - [ ] Confirm `.rl` stores committed and documented as "where the data lives".
 - [x] `playwright@1.56.1` installed pinned dev-only (D15), used by
       `spike/browser-smoke.mjs`.

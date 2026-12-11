@@ -101,12 +101,14 @@ and confirm `git status` is empty after committing.
 
 ## Current status
 
-See `LOG.md`'s handoff snapshot; last verification 357 headless / 115 browser.
+See `LOG.md`'s handoff snapshot; last verification 357 headless / 115 browser
+(on a tree the user has since rebased: re-run before trusting a count).
 Five levels are playable. The "Awaiting seats" lobby panel was removed (board
 now full width; "Guest personalities" legend lives in Planner's notes) — seat-
 to-seat swap drag + tap-to-seat carry the game; there is no unseat/chip tray.
 An MIT `LICENSE` and a `README.md` (prescribed template) exist. The hint
-("Who should swap?") is done. Planner mode (Bet 5), the demo video and the
-repo topic tag remain open.
+("Who should swap?") is done, and so is the demo video (`trailer/`, made as
+code by the `game-trailer` skill in `.agents/skills/`). Still open: the public
+repo with the `relate` topic tag, uploading the video, and planner mode (Bet 5).
 Playtest and agree priorities with the user; the verified deadline is Dec 11,
 6pm PST. `LOG.md` has the detailed checklist.
