@@ -29,7 +29,9 @@
 //   { do: 'wait',    frames: 12 }                                          hold, recording
 //   { do: 'waitUntil', js: '<expression that becomes truthy>', maxFrames: 120 }
 //   { do: 'seek',    css: 120 }          force every CSS animation to 120 ms (rarely needed)
-//   { do: 'scroll',  y: 0 }
+//   { do: 'zoom',    scale: 2, sel: '#code' }  scale the page about an element: a push-in on small type
+//   { do: 'scroll',  y: 0 }                  scroll by pixel offset
+//   { do: 'scroll',  sel: '#drawer' }       or bring a selector into view (preferred)
 //
 // `do` steps happen between frames and cost no film time. `wait`/`drag` steps
 // advance the clock and record every frame.
@@ -127,7 +129,35 @@ const actions = {
   async hover({ sel }) { await inRealTime(() => page.locator(sel).first().hover({ timeout: 8000 })); },
   async key({ key }) { await inRealTime(() => page.keyboard.press(key)); },
   async eval({ js }) { await inRealTime(() => page.evaluate(js)); },
-  async scroll({ y = 0, x = 0 }) { await inRealTime(() => page.evaluate(([x, y]) => window.scrollTo(x, y), [x, y])); },
+  // Scroll by pixel offset, or bring a SELECTOR into view. Prefer the selector:
+  // the page's height changes as the product changes state, so a pixel offset
+  // that framed one screen overshoots the next.
+  async scroll({ y = 0, x = 0, sel = null, block = 'start', offset = 0 }) {
+    await inRealTime(() => {
+      if (!sel) return page.evaluate(([x, y]) => window.scrollTo(x, y), [x, y]);
+      return page.evaluate(([sel, block, offset]) => {
+        const el = document.querySelector(sel);
+        if (!el) throw new Error('scroll: no element matches ' + sel);
+        el.scrollIntoView({ block, behavior: 'instant' });
+        if (offset) window.scrollBy(0, offset);
+      }, [sel, block, offset]);
+    });
+  },
+  // A camera push-in: scale the whole page, then centre a selector in it. Use it
+  // for small type a viewer must read. It changes nothing in the product; it is
+  // the video's lens.
+  async zoom({ scale = 1, sel = null }) {
+    await page.evaluate(([scale, sel]) => {
+      document.documentElement.style.zoom = '';
+      const el = sel ? document.querySelector(sel) : null;
+      if (!el) { document.documentElement.style.zoom = String(scale); window.scrollTo(0, 0); return; }
+      // Scale FIRST. Zoom re-lays the page out, so scrolling before it would aim at
+      // where the element used to be. Then centre the target in the scaled page.
+      document.documentElement.style.zoom = String(scale);
+      el.scrollIntoView({ block: 'center', inline: 'center', behavior: 'instant' });
+    }, [scale, sel]);
+    await realSettle(take.settleMs ?? 150);
+  },
   async seek({ css }) { await page.evaluate((t) => { for (const a of document.getAnimations()) { a.pause(); a.currentTime = t; } }, css); },
   async wait({ frames }) { for (let k = 0; k < frames; k++) { await step(); await seekCss(); await recordFrame(); } },
   async waitUntil({ js, maxFrames = 120 }) {

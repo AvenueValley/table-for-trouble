@@ -396,7 +396,7 @@ async function showHintQuery(x: string, y: string): Promise<void> {
     // The engine confirms, in its own language, what the proposed swap touches.
     const rows = await controller.hintEvidence(x, y);
     hintQueryRows.textContent = rows.length
-      ? rows.map((r) => `${r.a} — ${r.kind} — ${r.b}   same table: ${r.sameTable ? 'yes' : 'no'}   neighbours: ${r.adjacent ? 'yes' : 'no'}`).join('\n')
+      ? rows.map((r) => `${nameOf.get(r.a) ?? r.a} — ${r.kind} — ${nameOf.get(r.b) ?? r.b}   same table: ${r.sameTable ? 'yes' : 'no'}   neighbours: ${r.adjacent ? 'yes' : 'no'}`).join('\n')
       : '(the seating changed before the engine answered)';
   } catch (e) {
     hintQueryRows.textContent = (e as Error).message;

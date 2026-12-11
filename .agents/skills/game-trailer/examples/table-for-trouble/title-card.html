@@ -39,6 +39,47 @@
     }
   }
 
+  /**
+   * The game's wax seal (public/index.html's favicon, scaled up): a dark disc, a
+   * gold ring, and two interlocking rings. Drawn in the house style, with the
+   * thick outline and hard offset shadow. `u` is the reveal (0..1).
+   */
+  function waxSeal(c, x, y, R, u, t) {
+    const s = M.easeOutBack(u, 1.25);                 // it is pressed on: a small overshoot
+    c.save(); c.globalAlpha = Math.min(1, u * 2); c.translate(x, y); c.scale(s, s);
+    const SEAL_INK = '#183F39', GOLD_LINE = '#D8BC78';
+    // the hard shadow, then the disc
+    c.beginPath(); c.arc(11, 13, R, 0, Math.PI * 2); c.fillStyle = 'rgba(59,35,48,.28)'; c.fill();
+    c.beginPath(); c.arc(0, 0, R, 0, Math.PI * 2); c.fillStyle = SEAL_INK; c.fill();
+    c.lineWidth = 7; c.strokeStyle = INK; c.stroke();
+    // the gold ring
+    c.beginPath(); c.arc(0, 0, R * (10 / 14), 0, Math.PI * 2); c.lineWidth = R * (1.5 / 14); c.strokeStyle = GOLD_LINE; c.stroke();
+    // The two rings, LINKED, by painting rather than by cutting. Draw both rings
+    // whole; then repaint a short arc of the ring that should pass OVER at each
+    // crossing. Which ring goes over alternates (over at the top crossing, under
+    // at the bottom) so the pair reads as a chain. No gaps to compute.
+    const rr = R * (4.6 / 14), off = R * (5.6 / 14), lw = R * (1.7 / 14);
+    const L = -off / 2, Rt = off / 2;                              // the two centres
+    const whole = (cx) => { c.beginPath(); c.arc(cx, 0, rr, 0, Math.PI * 2); c.lineWidth = lw; c.strokeStyle = GOLD_LINE; c.lineCap = 'butt'; c.stroke(); };
+    whole(L); whole(Rt);
+    // Where the circles cross: x = 0 by symmetry, y = ±sqrt(rr^2 - (off/2)^2).
+    const yx = Math.sqrt(Math.max(0, rr * rr - (off / 2) * (off / 2)));
+    // An arc of the RIGHT ring around its upper crossing point, repainted on top...
+    const aTop = Math.atan2(-yx, -off / 2), aBot = Math.atan2(yx, -off / 2), pad = 0.42;
+    c.beginPath(); c.arc(Rt, 0, rr, aTop - pad, aTop + pad); c.lineWidth = lw + 1.5; c.strokeStyle = GOLD_LINE; c.lineCap = 'butt'; c.stroke();
+    // ...and an arc of the LEFT ring around its lower crossing, on top of that.
+    const bBot = Math.atan2(yx, off / 2);
+    c.beginPath(); c.arc(L, 0, rr, bBot - pad, bBot + pad); c.lineWidth = lw + 1.5; c.strokeStyle = GOLD_LINE; c.lineCap = 'butt'; c.stroke();
+    // a glint that travels around the gold ring once, as the seal is pressed on
+    const g = M.clamp((t - 1.6) / 0.9);
+    if (g > 0 && g < 1) {
+      const a = -Math.PI / 2 + g * Math.PI * 2;
+      c.beginPath(); c.arc(Math.cos(a) * R * (10 / 14), Math.sin(a) * R * (10 / 14), lw * 1.6, 0, Math.PI * 2);
+      c.fillStyle = '#FFF3C9'; c.fill();
+    }
+    c.restore();
+  }
+
   defineFilm({
     format: { ar: '16:9', width: 1920 },
     timeline: [
@@ -72,10 +113,12 @@
           const b = M.clamp((t - 1.05) / 0.4);
           T.outlinedText('A seating-chart game about exes, feuds, and favours.', T.CX, 400, { font: '700 62px "TFT Round"', fill: CREAM, lw: 0, alpha: b });
 
-          // And a caption line below the band. "Connections" is the social kind and
-          // the graph's edges at once, which is what the ribbons will show.
-          const d = M.clamp((t - 1.5) / 0.4);
-          T.outlinedText('Every place card has connections.', T.CX, 700, { font: '700 58px "TFT Round"', fill: INK, lw: 0, alpha: d });
+          // Where a caption used to be (the game's subtitle is already on the band, and
+          // "Every place card has connections." belongs to the ribbons scene), the game's
+          // own emblem: the wax seal from its favicon, two interlocking rings in gold.
+          // It says "wedding" without a word.
+          const d = M.clamp((t - 1.5) / 0.5);
+          if (d > 0.01) waxSeal(c, T.CX, 800, 168, d, t);
         } },
     ],
   });

@@ -5,3 +5,7 @@
 /public/relate/
 # Rendered frames, contact sheets and videos from the game-trailer skill.
 .agents/**/out/
+# The rendered trailer (6 MB) and its poster: rebuilt from source with the
+# recipe in trailer/README.md. The report and the recipe are kept.
+/trailer/*.mp4
+/trailer/*.png

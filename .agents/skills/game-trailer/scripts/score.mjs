@@ -5,7 +5,7 @@
 // pizzicato plucks, bells and star chimes a player hears, so the trailer's
 // stings match the product.
 //
-//   node score.mjs [--out out/score.wav] [--duration 64] [--cue name=time ...]
+//   node score.mjs --edit examples/x/edit.mjs --out out/score.wav
 //
 // The piece is a short waltz (3/4): an "oom-pah-pah" on a soft triangle bass
 // with off-beat chords, and a pizzicato melody that is literally the game's
@@ -14,11 +14,18 @@
 // Output is deterministic: the same arguments give byte-identical audio.
 import { writeFileSync, mkdirSync } from 'node:fs';
 import path from 'node:path';
+import { pathToFileURL } from 'node:url';
 
 const args = process.argv.slice(2), flags = new Map();
 for (let i = 0; i < args.length; i++) if (args[i].startsWith('--')) flags.set(args[i], args[++i]);
 const SR = 48000;
-const DUR = Number(flags.get('--duration') || 64);
+// The edit file (CUES, MUSIC, TOTAL) is the one description of the cut, and is
+// required: a score that is not tied to a picture is not a score.
+if (!flags.get('--edit')) { console.error('Usage: node score.mjs --edit <edit.mjs> [--out out/score.wav]'); process.exit(2); }
+const editMod = await import(pathToFileURL(path.resolve(flags.get('--edit'))).href);
+const CUES = editMod.CUES, MUSIC = editMod.MUSIC;
+const DUR = editMod.TOTAL;
+if (!Array.isArray(CUES) || !Array.isArray(MUSIC) || !(DUR > 0)) throw new Error('The edit file must export CUES[], MUSIC[] and TOTAL');
 const OUT = path.resolve(flags.get('--out') || path.join(path.dirname(new URL(import.meta.url).pathname), '..', 'out', 'score.wav'));
 
 // --- the instruments (the game's recipes, as pure sample maths) ----------------------
@@ -133,49 +140,36 @@ function waltz(buf, from, to, { bpm = 132, gain = 0.5, fadeIn = 1.2, fadeOut = 1
 }
 
 // --- the timeline ----------------------------------------------------------------------
-// Cues: the places where picture and sound must line up. Keep in step with the
-// beat sheet (references/beat-sheet.md) and the final cut.
-const CUES = {
-  title: 0.6,        // the title lands
-  ribbons: [4.0, 5.0, 6.0, 7.0],  // each ribbon draws
-  hint: 12.0,        // "Who should swap?"
-  tagline: 17.5,
-  swap: 27.0,        // the guest lands in the new seat
-  reception: 31.0,   // Begin the reception
-  beat: [32.3, 33.6, 34.9, 36.2, 37.5], // the cascade's beats, 1300 ms apart
-  results: 46.0,
-  stars: [46.6, 46.95, 47.3],
-  cypher: 53.0,
-  end: 60.0,
-};
+// CUES and MUSIC come from the edit file (--edit), which is the one description of
+// the cut: the same file tells the assembly which frames go where. Each cue is
+// { t, sfx, why }; `why` is only for humans and for the report.
+
+// How loud each sound effect sits in the mix. The cascade's plucks are the
+// game's own sound design and sit forward; clicks sit back.
+const SFX_GAIN = { pick: 1.0, drop: 1.0, good: 1.0, bad: 1.0, win: 1.0, bell: 0.9, star1: 1.0, star2: 1.0, star3: 1.0, pluck0: 1.05, pluck1: 1.05, pluck2: 1.05, pluck3: 1.05 };
 
 function build() {
   const buf = new Float64Array(Math.ceil(DUR * SR));
-  // Music: under the intro, out for the hint, back in for the reception, thinning to the end.
-  // Music runs under everything, and changes with the picture: fuller for the
-  // intro, a hush while the hint is read, a lift and a quicker tempo for the
-  // reception, then thinning out to the end.
-  waltz(buf, 0.0, 11.4, { bpm: 132, gain: 0.55, fadeIn: 0.8, fadeOut: 0.9 });     // intro: ribbons
-  waltz(buf, 12.4, 20.0, { bpm: 132, gain: 0.30, fadeIn: 0.5, fadeOut: 0.8 });    // the hint, quieter
-  waltz(buf, 20.6, 30.6, { bpm: 132, gain: 0.42, fadeIn: 0.8, fadeOut: 0.6 });    // gameplay: the swap
-  waltz(buf, 31.0, 45.2, { bpm: 156, gain: 0.5, fadeIn: 0.25, fadeOut: 0.8 });    // the reception: quicker
-  waltz(buf, 48.4, 59.0, { bpm: 132, gain: 0.22, fadeIn: 0.8, fadeOut: 1.4 });    // results and the Cypher
 
-  // Sfx on the cues.
-  bell(buf, CUES.title, 0.1);                                   // the title lands
-  CUES.ribbons.forEach((t, k) => SFX[['pluck0', 'pluck1', 'pluck2', 'pluck3'][k % 4]](buf, t, 0.22));
-  SFX.pick(buf, CUES.hint);                                     // click: Who should swap?
-  SFX.good(buf, CUES.hint + 0.9);                               // the card answers
-  SFX.pick(buf, CUES.swap - 1.4); SFX.drop(buf, CUES.swap);     // pick a guest, then the swap lands
-  SFX.good(buf, CUES.swap + 0.15);                              // it was a good swap
-  SFX.pick(buf, CUES.reception);                                // Begin the reception
-  // The cascade's own sound: a pluck per beat, climbing. That IS the game's sound design.
-  CUES.beat.forEach((t, k) => SFX[['pluck0', 'pluck1', 'pluck2', 'pluck3', 'pluck3'][k]](buf, t, 0.3));
-  SFX.win(buf, CUES.results);                                   // the morning after
-  CUES.stars.forEach((t, k) => SFX[['star1', 'star2', 'star3'][k]](buf, t));
-  // The end: a held chord and bells.
-  for (const f of [H.C4, H.E4, H.G4, H.C5]) tone(buf, CUES.end, { type: 'triangle', f, dur: 3.2, gain: 0.07 });
-  bell(buf, CUES.end + 0.1, 0.12); bell(buf, CUES.end + 0.7, 0.08);
+  // The music, where the edit says, and only there: gaps are deliberate hushes.
+  for (const m of MUSIC) waltz(buf, m.from, m.to, { bpm: m.bpm, gain: m.gain, fadeIn: m.fadeIn, fadeOut: m.fadeOut });
+
+  // One sound per cue, at its moment. Each recipe keeps the game's own level (a
+  // pluck is louder than a click, on purpose); only the trim below is applied.
+  const trims = { pluck0: 0.85, pluck1: 0.85, pluck2: 0.85, pluck3: 0.85 };
+  for (const c of CUES) {
+    const trim = SFX_GAIN[c.sfx] ?? 1;
+    if (c.sfx === 'bell') { bell(buf, c.t, 0.12 * trim); continue; }
+    const fn = SFX[c.sfx];
+    if (!fn) throw new Error('Unknown sound effect: ' + c.sfx);
+    // Plucks take an optional level; the others use the game's default.
+    if (c.sfx.startsWith('pluck')) fn(buf, c.t, 0.26 * (trims[c.sfx] ?? 1) * trim);
+    else fn(buf, c.t);
+  }
+
+  // The end: a held chord that rings out under the last card.
+  const endAt = DUR - 3.4;                 // under the last card, ringing out to the end
+  for (const f of [H.C4, H.E4, H.G4, H.C5]) tone(buf, endAt, { type: 'triangle', f, dur: 3.2, gain: 0.07 });
   return buf;
 }
 
@@ -227,4 +221,4 @@ const seconds = (out.length / SR).toFixed(2);
 console.log(`score: ${seconds} s, ${SR} Hz mono 16-bit, ${(out.length * 2 / 1024 / 1024).toFixed(1)} MB -> ${OUT}`);
 console.log(`levels: applied ${gainDb >= 0 ? '+' : ''}${gainDb.toFixed(1)} dB to reach about ${TARGET_LUFS} LUFS; peak ${peak.toFixed(3)}; ${limited} samples soft-limited (${(100 * limited / out.length).toFixed(2)}%)`);
 console.log('verify with: ffmpeg -i score.wav -af ebur128 -f null -');
-console.log(`cues: ${Object.entries(CUES).map(([k, v]) => `${k}=${Array.isArray(v) ? v.join('+') : v}`).join('  ')}`);
+console.log(`cues: ${CUES.length}, from ${CUES[0].t.toFixed(2)} s to ${CUES[CUES.length - 1].t.toFixed(2)} s; music over ${MUSIC.reduce((a, m) => a + (m.to - m.from), 0).toFixed(1)} s of ${DUR.toFixed(1)} s`);

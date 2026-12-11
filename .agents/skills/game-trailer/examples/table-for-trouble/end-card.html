@@ -1,0 +1,76 @@
+<!doctype html><meta charset="utf-8"><title>end-card</title>
+<!-- The last scene: what the trailer has been showing, named. The game's line,
+     then the product it runs on. Holds long enough to read.
+     Open in a browser to scrub it; render with scripts/render.mjs. -->
+<!-- An inline icon, so the browser never requests /favicon.ico (which would 404). -->
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='12' cy='18' r='8' fill='none' stroke='%23B98A12' stroke-width='3'/%3E%3Ccircle cx='20' cy='18' r='8' fill='none' stroke='%23B98A12' stroke-width='3'/%3E%3C/svg%3E">
+<!-- The game's real stylesheet: its fonts and tokens. -->
+<link rel="stylesheet" href="../../../../../public/style.css">
+<style>
+  html, body { margin: 0; background: #141414; }
+  canvas#film { display: block; }
+</style>
+<canvas id="film"></canvas>
+<script type="module">
+  import { defineFilm } from '../../assets/film.js';
+  import * as M from '../../assets/motion.js';
+  // The game's own subtitle, imported so it cannot drift from the product.
+  import { SUBTITLE } from '../../../../../build/src/ui/copy.js';
+
+  const INK = '#3B2330', LINEN = '#F7EBD3', VENUE = '#1F5C4D', RASPBERRY = '#D43D6B', GOLD = '#F2B632', CREAM = '#FFFCF3', MUTED = '#7A6A62';
+  const FLAG_COLS = [RASPBERRY, GOLD, '#4AA8DD', '#1F8A5B', '#8B4FC9'];
+
+  function bunting(c, T, t, y) {
+    const r = M.rng(11), n = 30, w = T.W / n;
+    c.lineWidth = 4; c.strokeStyle = INK; c.lineJoin = 'round';
+    for (let k = 0; k < n; k++) {
+      const sway = M.drift(t, k, 2.5, 0.45) * (k % 2 ? 1 : -1);
+      c.beginPath(); c.moveTo(k * w, y); c.lineTo((k + 1) * w, y); c.lineTo(k * w + w / 2 + sway, y + 46); c.closePath();
+      c.fillStyle = FLAG_COLS[Math.floor(r() * FLAG_COLS.length)]; c.fill(); c.stroke();
+    }
+  }
+
+  defineFilm({
+    format: { ar: '16:9', width: 1920 },
+    timeline: [
+      { dur: 6.5, fn(c, t, i, T) {
+          c.fillStyle = LINEN; c.fillRect(0, 0, T.W, T.H);
+          const band = 560 * M.easeOutQuint(M.clamp(t / 0.6));
+          c.fillStyle = VENUE; c.fillRect(0, 0, T.W, band);
+          c.save(); c.beginPath(); c.rect(0, 0, T.W, band); c.clip();
+          c.globalAlpha = 0.07 * M.clamp(t / 0.5); c.fillStyle = CREAM;
+          for (let k = 0; k < 18; k++) { const a0 = (k / 18) * Math.PI * 2 + t * 0.05; c.beginPath(); c.moveTo(T.CX, 250); c.arc(T.CX, 250, 1500, a0, a0 + Math.PI / 18); c.closePath(); c.fill(); }
+          c.restore();
+          if (band > 40) bunting(c, T, t, band - 30);
+
+          // The name, then the subtitle: the same card the trailer opened on, so it closes the loop.
+          const a = M.clamp((t - 0.3) / 0.35);
+          c.save(); c.translate(T.CX, 262); const pop = 1 + 0.07 * (1 - M.clamp((t - 0.3) / 0.45)); c.scale(pop, pop);
+          T.outlinedText('Table for Trouble', 0, 0, { font: '700 196px "TFT Display"', fill: GOLD, ink: INK, lw: 15, alpha: a });
+          c.restore();
+          T.outlinedText(SUBTITLE, T.CX, 400, { font: '700 62px "TFT Round"', fill: CREAM, lw: 0, alpha: M.clamp((t - 0.8) / 0.4) });
+
+          // What it runs on. A quiet line first, then the name that matters to this audience.
+          const b = M.clamp((t - 1.9) / 0.4);
+          T.outlinedText('The seating chart and its social history are one graph.', T.CX, 700, { font: '700 52px "TFT Round"', fill: INK, lw: 0, alpha: b });
+
+          const d = M.clamp((t - 2.9) / 0.4);
+          if (d > 0.01) {
+            // Size the pill from the TEXT (measure first), never from a guess: a guessed
+            // width leaves the words spilling out of the shape.
+            const FONT = '800 92px "TFT Round"', WORDS = 'Powered by Relate';
+            c.save(); c.font = FONT;
+            const w = c.measureText(WORDS).width + 150, h = 168, py = 850;
+            c.restore();
+            c.save(); c.globalAlpha = d;
+            T.toyShape((g) => { g.beginPath(); g.roundRect(T.CX - w / 2, py - h / 2, w, h, h / 2); }, { fill: RASPBERRY, ink: INK, lw: 8, shadow: 12 });
+            T.outlinedText(WORDS, T.CX, py, { font: FONT, fill: CREAM, ink: INK, lw: 0, y: 32 });
+            c.restore();
+          }
+          // A final line a judge can act on, held to the end.
+          const e = M.clamp((t - 4.2) / 0.4);
+          T.outlinedText('Five weddings. No install. Play in your browser.', T.CX, 1000, { font: '700 44px "TFT Round"', fill: MUTED, lw: 0, alpha: e });
+        } },
+    ],
+  });
+</script>

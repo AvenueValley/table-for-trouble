@@ -85,7 +85,7 @@
           T.toyShape((g) => { g.beginPath(); g.roundRect(T.CX - BW / 2, by - BH / 2, BW, BH, BH / 2); }, { fill: CREAM, ink: INK, lw: 8, shadow: 10 * press });
           if (u > 0.6) T.outlinedText(HINT.ask, T.CX, by + 29, { font: '800 82px "TFT Round"', fill: INK, lw: 0, alpha: M.clamp((u - 0.6) / 0.3) });
           const k = M.clamp((t - 1.7) / 0.3);
-          T.outlinedText('The chart knows.', T.CX, T.CY + 210, { font: '700 56px "TFT Round"', fill: MUTED, lw: 0, alpha: k });
+          T.outlinedText('You can figure it out.', T.CX, T.CY + 210, { font: '700 56px "TFT Round"', fill: MUTED, lw: 0, alpha: k });
         } },
       // --- beat 2: the answer, on a large hint card ------------------------------
       { dur: 5.6, fn(c, t) {

@@ -16,10 +16,11 @@ screen recorder and without a video editor. Two kinds of footage, one timeline:
 Everything is code and lives with the project, so a copy change or a new
 feature means re-running one command, not re-recording by hand.
 
-**Status of this skill:** the runtime, the renderer, the gameplay recorder and
-the score synthesiser are built and proven on Table for Trouble (see
-`examples/table-for-trouble`). The verifier (`scripts/verify.mjs`) is **not
-written yet**. Check what exists before promising it.
+**Status of this skill:** complete and proven on Table for Trouble, whose
+54-second trailer was made with it (see `examples/table-for-trouble` and
+`trailer/README.md` in that repo). Runtime, film renderer, gameplay recorder,
+score synthesiser and assembler all exist. The one planned piece not written is
+a standalone `verify.mjs`; the assembler checks the encoded file itself instead.
 
 ## When to use which footage
 
@@ -49,7 +50,10 @@ for 60–75 s). Front-load what judges score.
    readiness waits for it. `references/styling.md`.
 5. **Finish one representative scene** and look at it at full size and at 240 px
    wide before building the rest. A contact sheet alone cannot judge a drawing.
-6. **Assemble** the scenes and takes on one timeline, cut to the score.
+6. **Write the edit file** (`edit.mjs`): `SCENES` in order with each one's
+   transition in, `CUES` (one sound per moment) and `MUSIC`. It is the single
+   description of the cut; the score and the assembly both read it, so they
+   cannot disagree. Then assemble.
 7. **Verify the encoded file**, not the PNGs: duration, dimensions, frame
    count, that it decodes, and that the last frame is not blank.
 8. **Hand the contact sheet and the file to a human.** You cannot watch video or
@@ -86,6 +90,14 @@ per film frame.
 A take is a `.mjs` file that exports `{ url, readyJs, setup, css, steps }`. It
 is a list of steps; `wait` and `drag` record frames, everything else acts
 between frames. The full step list is at the top of `scripts/record.mjs`.
+Two steps do the camera's job:
+
+- `{ do: 'scroll', sel: '#drawer' }` brings a selector into view. Prefer it to
+  a pixel offset: the page changes height as the product changes state, so an
+  offset that framed one screen overshoots the next.
+- `{ do: 'zoom', scale: 1.75, sel: '#code' }` is a push-in: it scales the whole
+  page, then centres the selector. Use it for type a viewer must read (a query
+  drawer at 12 px is invisible in video). It changes nothing in the product.
 
 ```js
 { do: 'click',    sel: '#start-reception' }
@@ -133,7 +145,19 @@ cannot hear it, so trust the meter: `ffmpeg -i score.wav -af ebur128 -f null -`
 should report an integrated loudness near −16 and a loudness range under
 about 12 LU. Aim for the web-video norm of −14 to −16.
 
-Stitching takes and intro scenes, and muxing the score, is plain ffmpeg:
+Then cut it together from the edit file. The assembler checks that every scene
+has exactly the frames its duration implies, that the score is the picture's
+length, and that the result decodes end to end:
+
+```sh
+node scripts/assemble.mjs examples/x/edit.mjs --dir out --out out/trailer.mp4
+```
+
+A scene that animates in from an empty frame should enter on a dissolve
+(`in: 'dissolve'`), or its blank first frame flashes at the cut. Dissolves hold
+the previous scene's last frame and borrow no time, so cues keep their place.
+
+By hand, the same cut is plain ffmpeg:
 
 ```sh
 ffmpeg -framerate 24 -i intro-frames/%04d.png -framerate 24 -i take-frames/%04d.png \
@@ -179,6 +203,15 @@ sound; a human has to.
 - **A page with no icon requests `/favicon.ico`** and logs a 404, which the
   renderer treats as an error. Declare an inline icon; the renderer also
   excuses that one message.
+- **A cut that lands on a blank frame reads as a flicker.** Scenes that
+  animate in from nothing (guests sliding in, a band growing) start empty. Give
+  them `in: 'dissolve'` in the edit. Check by extracting the first frame after
+  every cut from the ENCODED file and looking at them side by side.
+- **Measure text before sizing a shape around it.** A pill whose width is
+  guessed leaves its words spilling out. Set `ctx.font` explicitly, measure,
+  then draw.
+- **A shared rasterisation stage returns the wrong portrait.** Give each one
+  its own hidden host, or read it before the next replaces it.
 
 ## Known limits
 

@@ -1,0 +1,46 @@
+{
+  "file": "/tmp/tft-trailer/table-for-trouble-trailer.mp4",
+  "bytes": 6015337,
+  "seconds": 53.708,
+  "video": {
+    "codec": "h264",
+    "width": 1920,
+    "height": 1080,
+    "fps": "24/1",
+    "frames": 1289,
+    "pixFmt": "yuv420p"
+  },
+  "audio": {
+    "codec": "aac",
+    "channels": 1,
+    "sampleRate": "48000"
+  },
+  "scenes": [
+    {
+      "name": "title-card",
+      "at": 0,
+      "dur": 3
+    },
+    {
+      "name": "ribbons",
+      "at": 3,
+      "dur": 12.208
+    },
+    {
+      "name": "hint",
+      "at": 15.208,
+      "dur": 8
+    },
+    {
+      "name": "trailer-game",
+      "at": 23.208,
+      "dur": 24
+    },
+    {
+      "name": "end-card",
+      "at": 47.208,
+      "dur": 6.5
+    }
+  ],
+  "decodedEndToEnd": true
+}
