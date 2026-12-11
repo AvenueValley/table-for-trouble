@@ -16,8 +16,10 @@ const args = process.argv.slice(2), flags = new Map();
 let file;
 for (let i = 0; i < args.length; i++) { if (args[i].startsWith('--')) flags.set(args[i], args[++i]); else if (!file) file = args[i]; }
 if (!file) { console.error('Usage: node assemble.mjs <edit.mjs> --dir DIR --out FILE [--score WAV]'); process.exit(2); }
-const DIR = path.resolve(flags.get('--dir') || 'out');
-const OUT = path.resolve(flags.get('--out') || path.join(DIR, 'trailer.mp4'));
+const DIR = flags.get('--dir') || 'out';
+const DIR_R = path.resolve(DIR);
+const OUT_GIVEN = flags.get('--out') || path.join(DIR, 'trailer.mp4');
+const OUT = path.resolve(OUT_GIVEN);
 const SCORE = flags.get('--score') ? path.resolve(flags.get('--score')) : path.join(DIR, 'score.wav');
 const FPS = Number(flags.get('--fps') || 24);
 
@@ -28,7 +30,7 @@ if (!Array.isArray(SCENES) || !SCENES.length) throw new Error('The edit file mus
 // --- check every scene is present, with exactly the frames its duration implies -------
 const missing = [], wrong = [];
 for (const s of SCENES) {
-  const d = path.join(DIR, `${s.name}-frames`);
+  const d = path.join(DIR_R, `${s.name}-frames`);
   if (!existsSync(d)) { missing.push(s.name); continue; }
   const n = readdirSync(d).filter((f) => f.endsWith('.png')).length;
   const want = Math.round(s.dur * FPS);
@@ -39,14 +41,14 @@ if (wrong.length) throw new Error(`Frame counts disagree with the edit:\n  ${wro
 
 // --- cut: one clip per scene, normalised to the same encoding, then concatenated ----------
 mkdirSync(path.dirname(OUT), { recursive: true });
-const work = mkdtempSync(path.join(DIR, '.assemble-'));
+const work = mkdtempSync(path.join(DIR_R, '.assemble-'));
 const ff = (a) => execFileSync('ffmpeg', ['-v', 'error', '-y', ...a], { stdio: 'inherit' });
 const clips = [];
 try {
   for (const [k, s] of SCENES.entries()) {
     const clip = path.join(work, `${s.name}.mp4`);
     const frames = Math.round(s.dur * FPS);
-    const inputs = ['-framerate', String(FPS), '-i', path.join(DIR, `${s.name}-frames`, '%04d.png')];
+    const inputs = ['-framerate', String(FPS), '-i', path.join(DIR_R, `${s.name}-frames`, '%04d.png')];
     let vf = '';
     // The transition IN. A dissolve holds the previous scene's last frame and fades
     // it out over this scene's first frames. No time is borrowed, so cues stay put.
@@ -54,7 +56,7 @@ try {
     if (dissolve) {
       const prev = SCENES[k - 1];
       const last = String(Math.round(prev.dur * FPS) - 1).padStart(4, '0');
-      inputs.push('-i', path.join(DIR, `${prev.name}-frames`, last + '.png'));
+      inputs.push('-i', path.join(DIR_R, `${prev.name}-frames`, last + '.png'));
       const n = Math.max(1, Math.round((s.inDur ?? 0.5) * FPS));
       // prev (held still) underneath, this scene fading in on top
       vf = `[1:v]scale=iw:ih,setsar=1,fps=${FPS}[under];[0:v]format=rgba,fade=t=in:st=0:d=${(n / FPS).toFixed(4)}:alpha=1[top];[under][top]overlay=format=auto,format=yuv420p`;
@@ -89,7 +91,10 @@ const dur = Number(probe.format.duration);
 // Decode the whole file: a broken frame would make this fail.
 execFileSync('ffmpeg', ['-v', 'error', '-i', OUT, '-f', 'null', '-'], { stdio: 'inherit' });
 const report = {
-  file: OUT, bytes: Number(probe.format.size), seconds: +dur.toFixed(3),
+  // The path as given, not the resolved absolute one: the report travels with the
+  // repo, and an absolute path would hardcode whoever built it.
+  file: OUT_GIVEN,
+  bytes: Number(probe.format.size), seconds: +dur.toFixed(3),
   video: v && { codec: v.codec_name, width: v.width, height: v.height, fps: v.r_frame_rate, frames: Number(v.nb_frames), pixFmt: v.pix_fmt },
   audio: a && { codec: a.codec_name, channels: a.channels, sampleRate: a.sample_rate },
   scenes: SCENES.map((s) => ({ name: s.name, at: +s.at.toFixed(3), dur: +s.dur.toFixed(3) })),

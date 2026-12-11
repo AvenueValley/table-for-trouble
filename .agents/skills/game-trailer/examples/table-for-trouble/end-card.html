@@ -70,6 +70,12 @@
           // A final line a judge can act on, held to the end.
           const e = M.clamp((t - 4.2) / 0.4);
           T.outlinedText('Five weddings. No install. Play in your browser.', T.CX, 1000, { font: '700 44px "TFT Round"', fill: MUTED, lw: 0, alpha: e });
+
+          // The music's credit, on screen. CC-BY 4.0 requires attribution wherever
+          // the work is used, and the uploaded video is used outside this repo, where
+          // the README's credit cannot be seen. Same wording as the README.
+          const m = M.clamp((t - 4.8) / 0.4);
+          T.outlinedText('Music: “Starting Out Waltz Vivace” Kevin MacLeod (incompetech.com), CC BY 4.0', T.CX, 1052, { font: '700 25px "TFT Round"', fill: MUTED, lw: 0, alpha: m });
         } },
     ],
   });
