@@ -29,6 +29,15 @@ seating could help a real planner arrange one.
 (`CALL {…} UNION ALL` subqueries, quantified/variable-length paths, `EXISTS {}`,
 `COUNT {}`), and the Node client (`@relate/relate`) to write `.rl` stores.
 
+## Play it
+
+**In your browser, no install:** <https://avenuevalley.github.io/table-for-trouble/>
+
+The whole game is static files: the Relate engine runs as WebAssembly in the
+browser, and the graph is seeded into memory on load. After the page has loaded,
+play needs no network. (The link is live once GitHub Pages is enabled for the
+repository; see [Deploying](#deploying) below.)
+
 ## Setup and run
 
 **Prerequisites:** Node 24+, npm, GNU Make, and a modern browser. `npm install`
@@ -54,6 +63,28 @@ The Playwright browser tests need a cached Chromium (`node spike/browser-smoke.m
 **Dependencies:** `@relate/relate-wasm` 1.5.0 (runtime); `@relate/relate` 1.5.0,
 TypeScript 7, Oxlint, Playwright 1.56.1, `@types/node` (dev/build/test). Fonts
 are self-hosted OFL (Source Serif 4 derivatives); no CDN or external images.
+
+## Deploying
+
+The game is published by [GitHub Pages](.github/workflows/pages.yml) from the
+`main` branch: on every push, a workflow runs `npm ci` and `make build`, checks
+the result, and uploads `public/`. Nothing in `public/` that is built is
+committed, so there is nothing to keep in sync by hand. To turn it on:
+**Settings → Pages → Build and deployment → Source: "GitHub Actions"**.
+
+**The sub-path.** Pages serves the site from `/table-for-trouble/`, not from
+the root, and a root-absolute URL (`/app/main.js`) would 404 there while working
+locally. The site uses none: every URL is relative, the worker is found through
+`document.baseURI`, and the engine locates its WASM relative to its own module.
+The workflow fails the deploy if a root-absolute URL ever appears, and the
+browser suite passes with the site served from a sub-path:
+
+```sh
+BASE=/table-for-trouble/ PORT=8099 node scripts/serve.js   # serves public/ as Pages would
+```
+
+**To publish a change:** merge to `main`. The run and its URL are on the
+repository's Actions tab.
 
 ## Where the data lives
 

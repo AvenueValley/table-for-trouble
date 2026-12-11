@@ -1,0 +1,92 @@
+# Publishes the game on GitHub Pages.
+#
+# The site under public/ is already shaped for a static host: every URL in it is
+# relative (./style.css, ./app/main.js; the worker via document.baseURI; the WASM
+# via import.meta.url), so it works from the sub-path Pages serves it at
+# (https://<user>.github.io/<repo>/) with no base tag and no rewrite. That is
+# verified, not assumed: see the "Sub-path" note in README.md.
+#
+# public/app/ and public/relate/ are build output and are not committed, so they
+# are built here, in the workflow, and only public/ is uploaded.
+#
+# To use it: Settings -> Pages -> Build and deployment -> Source: "GitHub Actions".
+#
+# Further reading: https://docs.github.com/en/actions/deployment/deploying-to-your-hosting-provider/deploying-to-github-pages
+name: Deploy the game to GitHub Pages
+
+on:
+  push:
+    branches: [main]          # the published branch; add others if you want previews
+  workflow_dispatch:          # allow running it by hand from the Actions tab
+
+# Permissions: this workflow needs only to publish a Pages deployment.
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+# Allow one deployment at a time, and do not cancel an in-progress one: a
+# half-uploaded site is worse than a slightly late one.
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          # The major the project is written against: @types/node is ^24 and
+          # development is on 24. Pin the major so the published build is the
+          # build that was tested, and let the runner take its latest patch.
+          node-version: 24
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci                # exactly package-lock.json: the engine is pinned
+
+      - name: Build the site
+        run: make build            # tsc -> build/, then public/app/ and public/relate/
+
+      - name: Check the site is complete
+        run: |
+          # Fail the deploy rather than publish a half-built site. These are the
+          # files a browser loads: the page, its one stylesheet and entry module,
+          # and the engine's four files, which the worker loads by URL at runtime.
+          set -euo pipefail
+          for f in index.html style.css app/main.js app/db/worker.js \
+                   relate/relate.js relate/relate_bg.wasm relate/trap.js relate/snippets; do
+            if [ ! -e "public/$f" ]; then echo "::error::missing public/$f"; exit 1; fi
+          done
+          echo "site: $(find public -type f | wc -l) files, $(du -sh public | cut -f1)"
+
+      - name: Verify no URL assumes the site root
+        run: |
+          # A root-absolute URL (="/foo") works locally and breaks under Pages'
+          # sub-path. Nothing in the site may have one.
+          set -euo pipefail
+          if grep -rnE '(src|href)="/|fetch\("/|new URL\("/' public/index.html public/app public/style.css; then
+            echo "::error::a root-absolute URL would break under the GitHub Pages sub-path"; exit 1
+          fi
+          echo "no root-absolute URLs"
+
+      - name: Upload the site
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: public
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
