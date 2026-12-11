@@ -4,16 +4,18 @@
 
 An animated intro in the game's own art, then real gameplay captured frame by
 frame, with a score from the game's own sound effects over "Starting Out Waltz
-Allegretto" by Kevin MacLeod. Made as code, with the `game-trailer` skill, so
+Vivace" by Kevin MacLeod. Made as code, with the `game-trailer` skill, so
 it can be re-rendered after any change.
 
 The video is not committed (it is 6 MB, and it rebuilds from source). This
 folder holds the recipe. The music source is
-`music-starting-out-waltz-allegretto.mp3` (Kevin MacLeod, incompetech.com,
-CC-BY 4.0); the trailer uses its 9–62.7 s passage — the waltz's opening theme —
-normalised to −16 LUFS. Attribution for the published video:
+`music-starting-out-waltz-vivace.mp3` (Kevin MacLeod, incompetech.com,
+CC-BY 4.0); the trailer uses its 7–60.7 s passage — the waltz's opening theme —
+normalised to −16 LUFS, with a 3 s fade-out over the end card so the music
+lands the ending instead of cutting off with it. Attribution for the published
+video:
 
-> "Starting Out Waltz Allegretto" Kevin MacLeod (incompetech.com).
+> "Starting Out Waltz Vivace" Kevin MacLeod (incompetech.com).
 > Licensed under Creative Commons: By Attribution 4.0 License.
 > http://creativecommons.org/licenses/by/4.0/
 
@@ -39,8 +41,9 @@ node scripts/record.mjs $E/take-trailer.mjs --name trailer-game --out out
 
 # 3. The score, and the cut. Both read the same edit file, so sound and picture agree.
 #    The score is the game's SFX over the waltz excerpt: trim the recording to the
-#    picture's length, normalise, and mux (assemble takes --score).
-ffmpeg -i music-starting-out-waltz-allegretto.mp3 -af "atrim=start=9:end=62.708,asetpts=PTS-STARTPTS,loudnorm=I=-16:TP=-1.5:LRA=11:linear=true" -ar 48000 -ac 1 out/score.wav
+#    picture's length, normalise, fade out over the last 3 s (the end card), and
+#    mux (assemble takes --score).
+ffmpeg -i music-starting-out-waltz-vivace.mp3 -af "atrim=start=7:end=60.708,asetpts=PTS-STARTPTS,loudnorm=I=-16:TP=-1.5:LRA=11:linear=true,afade=t=out:st=50.7:d=3" -ar 48000 -ac 1 out/score.wav
 node scripts/score.mjs    --edit $E/edit.mjs --out out/score-synth.wav   # the synthesised fallback
 node scripts/assemble.mjs $E/edit.mjs --dir out --score out/score.wav --out out/table-for-trouble-trailer.mp4
 ```
@@ -76,8 +79,8 @@ engine gives (`bestSwap` on the tutorial's starting seating) through the game's
   It is the single description of the cut: `SCENES` (with each scene's
   transition in), `CUES` (one sound per moment) and `MUSIC`. Re-run steps 3.
 - **The music:** the trailer's score is the MacLeod waltz excerpt (step 3's
-  `ffmpeg` line). For the synthesised waltz instead, use `out/score-synth.wav`
-  from `score.mjs` as `--score`.
+  `ffmpeg` line), faded out over the last 3 s. For the synthesised waltz
+  instead, use `out/score-synth.wav` from `score.mjs` as `--score`.
 - **The gameplay:** edit `take-trailer.mjs`, a list of player-like steps
   (`click`, `wait`, `scroll`, `zoom`). Re-run step 2.
 
