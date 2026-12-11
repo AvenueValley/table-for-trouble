@@ -516,6 +516,30 @@ The user chose “Two Tables Over” over “The Correspondents Are Busy” beca
 
 **A note on this section.** An earlier attempt to record it reported success but never reached a commit, and a later commit message claimed the correction had been made when it had not. This is the first version that is actually in the ledger.
 
+### GitHub Pages (Dec 11)
+
+**User's request:** make the game playable on GitHub Pages, then push to GitHub. The user will enable Pages in the repo settings.
+
+**What it took: no change to the game.** The site under `public/` was already shaped for a static host, by earlier decisions rather than for this one: every URL is relative (`./style.css`, `./app/main.js`), the worker is found through `document.baseURI`, and the engine locates its WASM and `snippets/` relative to its own module via `import.meta.url`. There is no runtime `fetch()` of data (the browser seeds its graph into memory, DESIGN.md Q1), no service worker, no route, and nothing that needs COOP/COEP. The only MIME sensitivity is a warning and a slower load if `.wasm` is not `application/wasm`, which Pages serves correctly.
+
+**What was added:**
+- `.github/workflows/pages.yml`: on a push to `main` (or by hand), `npm ci` → `make build` → two guards → upload `public/` → deploy. `public/app/` and `public/relate/` are git-ignored build output, so they must be built in the workflow.
+- The guards fail the deploy instead of publishing a broken site: one checks the nine files a browser loads exist, the other that no root-absolute URL has appeared, since `/app/main.js` works locally and 404s under the Pages sub-path.
+- `scripts/serve.js` gained an optional `BASE` prefix, so the site can be served from a sub-path locally the way Pages serves it. With no `BASE` it behaves exactly as before. Under a `BASE` the bare root 404s, as on Pages, so a root-absolute path cannot slip through unnoticed.
+- `README.md`: a "Play it" link at the top, and a "Deploying" section.
+
+**A decision worth recording: the workflow pins Node 24, not 22.** I first wrote 22 out of habit ("LTS"). But the project's types are `@types/node` ^24 and development is on 24, so 22 would make the published build a different Node from the one the code is written against. The pin is the project's own major.
+
+**Verification (run by GLM-5.4, Dec 11):**
+- The game's real browser suite (115 checks), with the only changes being the URL and the server's `BASE`, run against the site served from `/table-for-trouble/`: **115/115**, engine ready in the worker, no console errors.
+- A clean-room rehearsal of the workflow in a fresh clone in `/tmp`: no `node_modules`, no build output → `npm ci` (13 packages from the lockfile) → `make build` (37 files) → both guards pass → that freshly built site served from a sub-path → **115/115** again.
+- The same clean build on two Node 24 patch releases, 24.16.0 and 24.21.0: **357/357** headless on each.
+- With the change, at the normal root: `make check`, `make lint`, **357/357** headless, **115/115** browser.
+
+**Not verified, and why:** the workflow itself has not run on GitHub Actions; this sandbox cannot run Actions, has no SSH key for GitHub, and could not download Node 22 (no route to nodejs.org). Its steps were rehearsed by hand, one for one. The first real run is the user's first push.
+
+**The remote, as found:** `git@github.com:AvenueValley/table-for-trouble.git` exists and is public, and GitHub reports "This repository is empty." So the first push creates `main`. One thing only the user can see: the repo's default branch must be `main` (it is only a setting on an empty repo). If it is `master`, the push would create `main` and leave the default pointing at a branch that does not exist.
+
 ## Rules & requirements — VERIFIED from downloaded pages
 
 The user downloaded the Devpost **Overview** and **Rules** pages to
@@ -632,6 +656,13 @@ Build order (each step keeps tests green; no 2nd source of truth):
 - [x] `README.md` in the **prescribed template** (§10) — added in `5572196`. It has use case, how it uses
       Relate (mode/why/graph model), setup and run, where the data lives.
 - [ ] `relate` topic tag on the public repo (+ `relate-neo4j-hackathon`), repo public.
+- [ ] **Push, then switch Pages on.** The remote is public and empty; the first push
+      creates `main`. Before pushing, check the repo's default branch is `main`
+      (Settings → Branches). Then Settings → Pages → Source: "GitHub Actions".
+      The workflow (`.github/workflows/pages.yml`) runs on that push; watch the
+      Actions tab, then open <https://avenuevalley.github.io/table-for-trouble/>.
+      It was rehearsed locally (clean clone, sub-path, 115/115) but has never run
+      on Actions: if it fails, its log is the place to look.
 - [x] Add an open-source license — MIT (`LICENSE`, Copyright © 2026 Team Table for Trouble; `license` field in `package.json`).
 - [ ] Statement of Relate capabilities / third-party tools / AI use (LOG.md + README).
 - [x] ≤2-min demo video — MADE (Dec 11): `trailer/table-for-trouble-trailer.mp4`,
