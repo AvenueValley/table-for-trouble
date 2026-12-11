@@ -7,9 +7,10 @@
 //
 //   node score.mjs --edit examples/x/edit.mjs --out out/score.wav
 //
-// The piece is a short waltz (3/4): an "oom-pah-pah" on a soft triangle bass
-// with off-beat chords, and a pizzicato melody that is literally the game's
-// four cascade plucks. It ends on a held chord with bells.
+// The piece is a short waltz (3/4) played as a phrase per scene: the title
+// asks a question, the ribbons turn it into a tune, the hint leaves space to
+// read, the reception's band answers the game's own plucks, and the signoff
+// resolves under the end card. See PHRASES below.
 //
 // Output is deterministic: the same arguments give byte-identical audio.
 import { writeFileSync, mkdirSync } from 'node:fs';
@@ -91,7 +92,7 @@ export const SFX = {
   pick: (b, t) => tone(b, t, { type: 'triangle', f: 620, to: 880, dur: 0.06, gain: 0.1 }),
   drop: (b, t) => { noise(b, t, { dur: 0.05, gain: 0.3, freq: 900 }); tone(b, t, { f: 190, to: 90, dur: 0.1, gain: 0.35 }); },
   good: (b, t) => { tone(b, t, { f: 880, dur: 0.16, gain: 0.16 }); tone(b, t + 0.08, { f: 1318.5, dur: 0.24, gain: 0.16 }); },
-  // The four cascade plucks: C E G C'. They double as the waltz's melody notes.
+  // The four cascade plucks: C E G C'. The reception's band answers them.
   pluck0: (b, t, g = 0.26) => { tone(b, t, { type: 'triangle', f: 261.6, dur: 0.2, gain: g }); noise(b, t, { dur: 0.02, gain: 0.12, freq: 2500 }); },
   pluck1: (b, t, g = 0.26) => { tone(b, t, { type: 'triangle', f: 329.6, dur: 0.2, gain: g }); noise(b, t, { dur: 0.02, gain: 0.12, freq: 2500 }); },
   pluck2: (b, t, g = 0.26) => { tone(b, t, { type: 'triangle', f: 392, dur: 0.2, gain: g }); noise(b, t, { dur: 0.02, gain: 0.12, freq: 2500 }); },
@@ -102,40 +103,161 @@ export const SFX = {
   win: (b, t) => { [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => tone(b, t + i * 0.11, { type: 'triangle', f, dur: 0.3, gain: 0.2 })); bell(b, t + 0.5, 0.1); },
 };
 
-// --- the waltz --------------------------------------------------------------------------
-// Chords in C: I (C E G), IV (F A C), V (G B D), vi (A C E). Four bars, repeated.
-const H = { C3: 130.81, F3: 174.61, G3: 196.0, A3: 220.0, C4: 261.63, D4: 293.66, E4: 329.63, F4: 349.23, G4: 392.0, A4: 440.0, B4: 493.88, C5: 523.25 };
-const CHORDS = [
-  { root: H.C3, notes: [H.C4, H.E4, H.G4] },     // I
-  { root: H.F3, notes: [H.F4, H.A4, H.C5] },     // IV
-  { root: H.G3, notes: [H.G4, H.B4, H.D4] },     // V
-  { root: H.A3, notes: [H.A4, H.C5, H.E4] },     // vi
-];
-// One melody note per bar (the game's plucks), as [string index, chord step].
-const MELODY = [0, 1, 2, 3, 2, 1, 0, 1];
+// --- the waltz: a phrase per scene ------------------------------------------------------
+// One bass note and three upper voices. Inversions keep the bass moving
+// while the upper voices stay in roughly the same register.
+const VOICINGS = {
+  C6:     'C3 E4 G4 A4',
+  'C/E':  'E3 C4 G4 C5',
+  Am7:    'A2 C4 E4 G4',
+  Dm7:    'D3 C4 F4 A4',
+  D7:     'D3 C4 F#4 A4',
+  Fm6:    'F3 C4 D4 Ab4',
+  G7:     'G2 B3 F4 G4',
+  Gsus:   'G2 C4 F4 G4',
+};
 
-/** Play the waltz from `from` to `to` seconds at `bpm`, fading in and out. */
-function waltz(buf, from, to, { bpm = 132, gain = 0.5, fadeIn = 1.2, fadeOut = 1.5 } = {}) {
-  const beat = 60 / bpm;                 // one beat = one waltz step
-  let step = 0;
-  for (let t = from; t < to; t += beat, step++) {
-    const u = Math.min(1, (t - from) / fadeIn, (to - t) / fadeOut);
-    const g = gain * Math.max(0, u);
-    const bar = Math.floor(step / 3) % CHORDS.length;
-    const inBar = step % 3;
-    const ch = CHORDS[bar];
-    if (inBar === 0) {
-      // The "oom": a bass note that rings through the beat.
-      tone(buf, t, { type: 'triangle', f: ch.root, dur: beat * 1.8, gain: 0.30 * g, floorDb: -26 });
+// Each bar is [chord, [[beat offset, note, length in beats], ...]].
+// Beat offsets are zero-based. Omitted notes are deliberate rests.
+const PHRASES = {
+  title: [
+    ['C6',  [[0.5, 'E5', 0.40], [1, 'G5', 0.70], [2, 'A5', 0.50]]],
+    ['Gsus',[[0, 'G5', 1.30], [2, 'D5', 0.48]]],
+  ],
+  ribbons: [
+    ['C6',  [[0, 'E5', 0.43], [0.5, 'G5', 0.42], [1, 'A5', 0.75], [2, 'G5', 0.60]]],
+    ['Am7', [[0, 'E5', 1.20], [1.5, 'C5', 0.45], [2, 'E5', 0.65]]],
+    ['Dm7', [[0.5, 'F5', 0.43], [1, 'A5', 0.65], [2, 'F5', 0.60]]],
+    ['G7',  [[0, 'D5', 0.90], [1.5, 'B4', 1.00]]],
+    ['C/E', [[0, 'E5', 0.43], [0.5, 'G5', 0.42], [1, 'A5', 0.75], [2, 'G5', 0.60]]],
+    ['Fm6', [[0, 'Ab5', 0.85], [1, 'F5', 0.75], [2, 'D5', 0.65]]],
+    ['D7',  [[0.5, 'F#5', 0.45], [1, 'A5', 0.65], [2, 'F#5', 0.65]]],
+    ['G7',  [[0, 'G5', 0.95], [1.5, 'D5', 0.48], [2, 'B4', 0.70]]],
+  ],
+  hint: [
+    ['Am7', [[0.5, 'E5', 0.45], [1, 'G5', 1.20]]],
+    ['Dm7'],
+    ['Fm6', [[1, 'Ab4', 0.60], [2, 'F4', 0.65]]],
+    ['C/E', [[0, 'E4', 1.50]]],
+  ],
+  swap: [
+    ['C6',  [[0, 'E5', 0.43], [0.5, 'G5', 0.42], [1, 'A5', 0.70]]],
+    ['Am7', [[0, 'G5', 0.75], [1, 'E5', 0.75]]],
+    ['Dm7', [[0.5, 'F5', 0.48], [1.5, 'A5', 0.80]]],
+    ['G7',  [[0, 'G5', 0.70], [1, 'D5', 0.65]]],
+    ['C/E', [[0, 'E5', 0.90], [1.5, 'G5', 0.55]]],
+    ['Gsus'],
+  ],
+  cascade: [
+    ['C6',  [[1, 'E5', 0.43], [1.5, 'G5', 0.62]]],
+    ['Am7', [[1, 'A5', 0.70], [2, 'G5', 0.52]]],
+    ['G7',  [[1, 'F5', 0.43], [1.5, 'D5', 0.68]]],
+    ['Fm6', [[1, 'Ab5', 0.56], [2, 'F5', 0.55]]],
+    ['Gsus',[[1, 'D5', 0.80]]],
+  ],
+  cypher: [
+    ['Am7', [[1, 'E5', 0.80]]],
+    ['Dm7', [[1, 'F5', 0.80]]],
+    ['Gsus',[[0, 'G5', 1.45]]],
+  ],
+  signoff: [
+    ['Fm6', [[0.5, 'Ab5', 0.55], [1.5, 'F5', 0.80]]],
+    ['G7',  [[0, 'D5', 0.75], [1.5, 'B4', 0.75]]],
+    ['C6'], // The logo's existing win arpeggio supplies the tune here.
+    ['C6',  [[0, 'C5', 2.80]]],
+  ],
+};
+
+const PITCH_CLASS = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
+function hz(note) {
+  const [, letter, accidental, octave] = /^([A-G])([#b]?)(\d)$/.exec(note);
+  const midi = 12 * (Number(octave) + 1) + PITCH_CLASS[letter]
+    + (accidental === '#' ? 1 : accidental === 'b' ? -1 : 0);
+  return 440 * 2 ** ((midi - 69) / 12);
+}
+
+function smooth01(x) {
+  x = Math.max(0, Math.min(1, x));
+  return x * x * (3 - 2 * x);
+}
+
+function playPhrase(buf, {
+  phrase, from, to, starts, gain = 0.65, fadeIn = 0.12, fadeOut = 0.24,
+}) {
+  const bars = PHRASES[phrase];
+  const edges = starts
+    ? [...starts, to]
+    : Array.from({ length: bars.length + 1 }, (_, i) =>
+        from + (to - from) * i / bars.length);
+  if (edges.length !== bars.length + 1 || edges[0] !== from
+      || edges.some((t, i) => !Number.isFinite(t) || (i > 0 && t <= edges[i - 1]))) {
+    throw new Error(`Invalid bar timing for ${phrase}`);
+  }
+
+  // Render to a separate bus: fades act on sounding notes as well as onsets,
+  // and no music can leak into an unscored interval.
+  const first = Math.ceil(from * SR);
+  const last = Math.min(buf.length, Math.ceil(to * SR));
+  const music = new Float64Array(last - first);
+  const sparse = ['hint', 'cypher', 'signoff'].includes(phrase);
+
+  for (const [i, [chord, lead = []]] of bars.entries()) {
+    const beat = (edges[i + 1] - edges[i]) / 3;
+    const [bass, ...upper] = VOICINGS[chord].split(' ');
+    const final = phrase === 'signoff' && i === bars.length - 1;
+    const g = gain * (i % 2 === 0 ? 1 : 0.86);
+
+    function note(pitch, at, beats, level, type = 'triangle', floorDb = -40) {
+      const t = edges[i] - first / SR + at * beat;
+      tone(music, t, { f: hz(pitch), type, dur: beats * beat, gain: level * g, floorDb });
+    }
+
+    if (final) {
+      note(bass, 0, 3, 0.14, 'triangle', -28);
+      upper.forEach(p => note(p, 0, 3, 0.045, 'triangle', -28));
+    } else if (phrase === 'cascade') {
+      // Beat one belongs to the game's pluck. The band answers it.
+      note(bass, 0.5, 1.45, 0.13);
+      note(upper[0], 1, 0.75, 0.044);
+      note(upper[1], 2, 0.65, 0.038);
     } else {
-      // The "pah": the chord, softer and shorter, but a ring rather than a click.
-      for (const f of ch.notes) tone(buf, t, { type: 'triangle', f, dur: beat * 1.1, gain: 0.11 * g, floorDb: -22 });
+      note(bass, 0, sparse ? 2.1 : 1.6, sparse ? 0.12 : 0.18);
+      note(upper[0], 1, 0.85, 0.060);
+      note(upper[1], sparse ? 1.25 : 1, 0.80, 0.048);
+      if (!sparse) {
+        note(upper[2], 2, 0.68, 0.055);
+        if (i % 2 === 0) note(upper[0], 2, 0.68, 0.037);
+      }
     }
-    // The melody: a pluck on the downbeat of every other bar, climbing.
-    if (inBar === 0 && step % 6 === 0) {
-      const m = MELODY[(step / 6) % MELODY.length];
-      SFX[['pluck0', 'pluck1', 'pluck2', 'pluck3'][m]](buf, t, 0.2 * g);
+
+    for (const [at, pitch, beats] of lead) {
+      note(pitch, at, beats, final ? 0.075 : 0.13, 'triangle', -44);
     }
+  }
+
+  // Briefly make room around picture hits, on the MUSIC bus only.
+  // Fixed SFX are still rendered and mixed by the original cue loop.
+  for (const c of CUES) {
+    const featured = c.sfx.startsWith('pluck') || c.sfx === 'win' || c.sfx === 'bell';
+    const pre = 0.065;
+    const recovery = c.sfx === 'win' ? 0.52 : featured ? 0.24 : 0.14;
+    const depth = featured ? 0.50 : 0.24;
+    const a = Math.max(0, Math.floor((c.t - pre) * SR) - first);
+    const b = Math.min(music.length, Math.ceil((c.t + recovery) * SR) - first);
+    for (let i = a; i < b; i++) {
+      const dt = (first + i) / SR - c.t;
+      const shape = dt < 0
+        ? smooth01(1 + dt / pre)
+        : smooth01(1 - dt / recovery);
+      music[i] *= 1 - depth * shape;
+    }
+  }
+
+  for (let i = 0; i < music.length; i++) {
+    const t = (first + i) / SR;
+    const up = fadeIn > 0 ? smooth01((t - from) / fadeIn) : 1;
+    const down = fadeOut > 0 ? smooth01((to - t) / fadeOut) : 1;
+    buf[first + i] += music[i] * up * down;
   }
 }
 
@@ -152,7 +274,7 @@ function build() {
   const buf = new Float64Array(Math.ceil(DUR * SR));
 
   // The music, where the edit says, and only there: gaps are deliberate hushes.
-  for (const m of MUSIC) waltz(buf, m.from, m.to, { bpm: m.bpm, gain: m.gain, fadeIn: m.fadeIn, fadeOut: m.fadeOut });
+  for (const m of MUSIC) playPhrase(buf, m);
 
   // One sound per cue, at its moment. Each recipe keeps the game's own level (a
   // pluck is louder than a click, on purpose); only the trim below is applied.
@@ -167,9 +289,7 @@ function build() {
     else fn(buf, c.t);
   }
 
-  // The end: a held chord that rings out under the last card.
-  const endAt = DUR - 3.4;                 // under the last card, ringing out to the end
-  for (const f of [H.C4, H.E4, H.G4, H.C5]) tone(buf, endAt, { type: 'triangle', f, dur: 3.2, gain: 0.07 });
+  // The signoff's held chord (its last bar) rings out under the last card.
   return buf;
 }
 

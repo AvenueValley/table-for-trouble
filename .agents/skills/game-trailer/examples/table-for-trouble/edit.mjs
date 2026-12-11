@@ -64,11 +64,34 @@ export const CUES = [
   { t: SCENES[4].at + 2.9, sfx: 'win', why: '"Powered by Relate"' },
 ];
 
-/** The music: where it plays, how loud, how quick. Gaps are deliberate (a hush while something is read). */
+/** The music: one phrase per scene, where it plays, how loud, how quick. Gaps are
+ *  deliberate (a hush while something is read). Each phrase names its bars in
+ *  PHRASES (score.mjs); `starts` places bar boundaries on picture hits. */
+const END = SCENES[4].at;
+const LOGO = END + 2.9; // Same instant as the existing logo win cue.
+
 export const MUSIC = [
-  { from: 0.0, to: SCENES[1].at + SCENES[1].dur, gain: 0.55, bpm: 132, fadeIn: 0.8, fadeOut: 0.9, why: 'intro: the title and the ribbons' },
-  { from: SCENES[2].at + 0.2, to: SCENES[2].at + SCENES[2].dur, gain: 0.30, bpm: 132, fadeIn: 0.5, fadeOut: 0.7, why: 'the hint, quieter so the card can be read' },
-  { from: SCENES[3].at + 0.1, to: GAME.reception, gain: 0.40, bpm: 132, fadeIn: 0.8, fadeOut: 0.25, why: 'gameplay: the hint and the swap' },
-  { from: GAME.reception, to: GAME.results + 2.2, gain: 0.50, bpm: 156, fadeIn: 0.25, fadeOut: 0.8, why: 'the reception: quicker' },
-  { from: GAME.cypher, to: SCENES[4].at + SCENES[4].dur - 0.6, gain: 0.24, bpm: 132, fadeIn: 0.8, fadeOut: 1.6, why: 'the Cypher, then the end card' },
+  { phrase: 'title', from: 0.15, to: SCENES[1].at - 0.12,
+    gain: 0.58, fadeIn: 0.16, fadeOut: 0.25 },
+
+  { phrase: 'ribbons', from: SCENES[1].at + 0.14, to: SCENES[2].at - 0.25,
+    gain: 0.76, fadeIn: 0.15, fadeOut: 0.36 },
+
+  { phrase: 'hint', from: SCENES[2].at + 0.28, to: SCENES[3].at - 0.52,
+    gain: 0.43, fadeIn: 0.24, fadeOut: 0.60 },
+
+  { phrase: 'swap', from: SCENES[3].at + 0.12, to: GAME.reception - 0.25,
+    gain: 0.67, fadeIn: 0.18, fadeOut: 0.24 },
+
+  // One bar per measured cascade hit, not a free-running BPM estimate.
+  // After the last answer, leave the results fanfare and stars unscored.
+  { phrase: 'cascade', from: GAME.beat[0], to: GAME.beat.at(-1) + 1.30,
+    starts: GAME.beat, gain: 0.81, fadeIn: 0.08, fadeOut: 0.20 },
+
+  { phrase: 'cypher', from: GAME.cypher + 0.20, to: END - 0.06,
+    gain: 0.46, fadeIn: 0.30, fadeOut: 0.24 },
+
+  { phrase: 'signoff', from: END + 0.16, to: TOTAL - 0.08,
+    starts: [END + 0.16, END + 1.55, LOGO, END + 4.60],
+    gain: 0.61, fadeIn: 0.24, fadeOut: 0.52 },
 ];
